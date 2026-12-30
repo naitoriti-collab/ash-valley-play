@@ -617,7 +617,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">操作・音量設定</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.63 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.64 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -3064,10 +3064,15 @@ function break58(w,p,o,q){
 fieldItems.push('mill58',...Object.keys(junk58))
 
 const seeds63={potato63:['spud50','ジャガイモ',210,0xd9ab64],corn63:['corn50','トウモロコシ',240,0xffce49],berry63:['fruit50','野イチゴ',180,0xed4d48],coffee63:['beans50','コーヒー',300,0x963c24]}
+function growTime64(sec){
+ const n=Math.max(0,Math.ceil(sec))
+ return n<60?n+'秒':Math.floor(n/60)+'分'+(n%60?String(n%60).padStart(2,'0')+'秒':'')
+}
+for(const crop of Object.values(seeds63))crop[2]*=12
 const vessels63={jar63:['murk63',1,'空き瓶'],pail63:['mud63',3,'空バケツ']}
 const farm63={plot63:['畑','1マスの菜園。種を持って植える。汚水で成長を早められる。'],murk63:['汚水の瓶','焚き火で煮沸して浄水1本、または畑に水やり。'],mud63:['汚水バケツ','焚き火で煮沸して浄水3本、または畑に水やり。']}
 function install63(){
- for(let [k,[,name,sec]] of Object.entries(seeds63))farm63[k]=[name+'の種','畑に植えて'+sec+'秒で収穫。草地を刈ると入手。']
+ for(let [k,[,name,sec]] of Object.entries(seeds63))farm63[k]=[name+'の種','畑に植えて'+growTime64(sec)+'で収穫。草地を刈ると入手。']
  for(let [k,[,n,name]] of Object.entries(vessels63))farm63[k]=[name,'川で汚水をくむ。煮沸で浄水'+n+'本。容器は再利用可能。']
 
  for(let k of ['earth','glass','murk63','mud63'])if(!materials.includes(k))materials.push(k)
@@ -3121,27 +3126,27 @@ function farmAction63(w,p,k){
  if(seed&&w.t>=o.ripe63){
   const [food,name]=seeds63[seed]
   p[food]+=3;p[seed]++
-  delete o.seed63;delete o.ripe63;delete o.wet63
+  delete o.seed63;delete o.duration64;delete o.ripe63;delete o.wet63
   return tell(p,name+' ×3 と種 ×1 を収穫')
  }
  if(!seed){
   if(!Object.hasOwn(seeds63,k)||!(p[k]>0))return tell(p,'種をベルトに登録して畑に植えてください')
   const [x,z]=[Math.floor(o.x),Math.floor(o.z)]
   if(voxel(w,x,o.y+1,z))return tell(p,'畑の上を空けてください')
-  p[k]--;o.seed63=k;o.ripe63=w.t+seeds63[k][2];o.wet63=false
+  p[k]--;o.seed63=k;o.duration64=seeds63[k][2];o.ripe63=w.t+o.duration64;o.wet63=false
   return tell(p,seeds63[k][1]+'を植えました')
  }
  if(!o.wet63&&(k==='murk63'||k==='mud63')&&p[k]>0){
   p[k]--;p[k==='murk63'?'jar63':'pail63']++
   o.wet63=true;o.ripe63=w.t+(o.ripe63-w.t)*(k==='mud63'?.4:.65)
-  return tell(p,'水やり完了　残り '+Math.ceil(o.ripe63-w.t)+' 秒')
+  return tell(p,'水やり完了　残り '+growTime64(o.ripe63-w.t))
  }
- tell(p,seeds63[seed][1]+'　収穫まで '+Math.ceil(o.ripe63-w.t)+' 秒')
+ tell(p,seeds63[seed][1]+'　収穫まで '+growTime64(o.ripe63-w.t))
 }
 function plotText63(w,o){
  if(!o.seed63)return '畑　種を持って植える'
  const left=Math.ceil(o.ripe63-w.t)
- return seeds63[o.seed63][1]+'　'+(left<=0?'収穫する':left+' 秒　'+(o.wet63?'水やり済み':'汚水で水やり可能'))
+ return seeds63[o.seed63][1]+'　'+(left<=0?'収穫する':growTime64(left)+'　'+(o.wet63?'水やり済み':'汚水で水やり可能'))
 }
 
 
@@ -6478,7 +6483,7 @@ if(pieceModel.orb){
 }
 if(pieceModel.plants){
  let left=o.ripe63-w.t
- pieceModel.plants.scale.setScalar(AV.clamp(1-.83*left/AV.seeds63[o.seed63][2],.17,1));pieceModel.fruit63.visible=left<=0
+ pieceModel.plants.scale.setScalar(AV.clamp(1-.83*left/(o.duration64||AV.seeds63[o.seed63][2]/12),.17,1));pieceModel.fruit63.visible=left<=0
 }
 if(pieceModel.gem){pieceModel.gem.position.y=1.18+.06*Math.sin(sec*3);pieceModel.gem.rotation.y=sec*2}
 if(pieceModel.rotor)pieceModel.rotor.rotation.y=sec*9;if(pieceModel.coils)for(let m of pieceModel.coils)m.material=mat(o.next>w.t?0x26596a:0x65faff)
@@ -6613,7 +6618,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley63-'+c.toLowerCase()
+const inviteID=c=>'ashvalley64-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
