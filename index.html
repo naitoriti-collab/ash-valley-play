@@ -617,7 +617,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">操作・音量設定</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.48 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.49 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -2721,11 +2721,92 @@ for(let [id,name,tier,range,cost,ms,damage,bill,text] of extra48){
  recipes.push({id,label:name,tool:id,tier,requires:0,category:'装備',station:tier>1?'bench':undefined,seconds:tier*1.7,cost:bill,desc:text+'　威力 '+damage+'　間合い '+range+' m　持久 '+cost+'　耐久 '+lifeMax(id,tier)})
 }
 
+
+const cache49=new Map(),names49=['食器棚','救急棚','工具箱','旅行カバン','弾薬箱','武器ケース','資材箱','放置リュック']
+function nearby49(p){
+ const u=Math.floor(p.x/16),v=Math.floor(p.z/16),key=u+','+v
+ if(cache49.has(key))return cache49.get(key)
+ const x=u*16+8,z=v*16+8,out=[]
+ function add(a,b,type,turn=0){
+  if(Math.abs(a-x)>53||Math.abs(b-z)>53||!inside(a,0,b)||sites.some(s=>s.kind==='box'&&Math.hypot(a+.5-s.x,b+.5-s.z)<1.25))return
+  const id=SPAN*SPAN+(a+LIMIT)*SPAN+b+LIMIT
+  out.push({x:a+.5,z:b+.5,y:0,kind:'box',type49:type,label:names49[type],id49:id,turn,h:type<2?1.84:type===5?.65:.55,a:.46,b:.38})
+ }
+ for(let o of nearbyPlaces(x,z)){
+  let a=o.x,b=o.z,t=o.type,h=hash(a,493,b)
+  add(a-2,b-4,[1,2,0,4,6,2][t]);if(t!==0&&t!==2)add(a-4,b-3,t===3||t===5?1:0)
+  add(a+2,b+4,h%2?3:7,Math.PI)
+  add(a+2,b-4,t===3||h%4===0?5:[0,6,0,4,2,4][t])
+  add(a-3,b+4,t===3?4:t===0?1:6,Math.PI)
+ }
+ add(-4,12,7);add(12,3,3);add(-12,-4,2);for(let i=Math.floor((x-55)/15);i<=Math.ceil((x+55)/15);i++)for(let j=Math.floor((z-55)/15);j<=Math.ceil((z+55)/15);j++){
+  const a=i*15,b=j*15,h=hash(a,437,b)
+  for(let axis of [0,1]){
+   const X=axis?a:a+(h%2?5:-5),Z=axis?b+(h%2?5:-5):b
+   if(town(X,Z)?(axis?b%30||! (a%30):a%30||!(b%30)):(axis?roadDist(b,479)||a%30===0:roadDist(a)||b%30===0))continue
+   add(X,Z,[7,3,2,6,7,4,3,5][(h>>>(axis?7:4))%8],axis?0:Math.PI/2)
+  }
+ }
+ if(cache49.size>=64)cache49.delete(cache49.keys().next().value)
+ cache49.set(key,out);return out
+}
+function site49(i){
+ if(!Number.isSafeInteger(i)||i<0)return
+ if(i<sites.length)return sites[i]
+ let n=i-SPAN*SPAN
+ if(n<0||n>=SPAN*SPAN)return
+ return nearby49({x:Math.floor(n/SPAN)-LIMIT,z:n%SPAN-LIMIT}).find(o=>o.id49===i)
+}
+function visible49(w,o){
+ if(w.used[o.id49]>w.t)return false
+ const x=Math.floor(o.x),z=Math.floor(o.z)
+ return !!voxel(w,x,-1,z)&&!voxel(w,x,0,z)&&!(o.h>1&&voxel(w,x,1,z))&&!w.parts.some(b=>b.y<o.h&&b.y+b.h>0&&overlaps(b,o))
+}
+function reach49(w,p,i,r){
+ const o=site49(i)
+ return o?.kind==='box'&&distance41(p,o)<=r&&!(w.used[i]>w.t)&&(!o.id49||visible49(w,o)&&sight(w,p,o,true))
+}
+function contents49(o){
+ let t=o.type49,roll=n=>1+Math.floor(Math.random()*n)
+ const pools=[
+ [['tin',2],['drink',3],['meal',1],['herb',3]],
+ [['band',3],['med',2],['cure',1],['cloth',5]],
+ [['parts',4],['metal',5],['gas',6],['tire',1],['steel',2]],
+ [['cloth',6],['leather',3],['drink',2],['meal',1],['silverBar',1]],
+ [['stock',24],['frag',2],['flashPod',2],['flameJar',2]],
+ [['stock',20],['steel',3],['parts',4],['attachment'+(roll(5)-1)+'v1',1]],
+ [['wood',10],['stone',9],['ore',7],['coal',5],['metal',4]],
+ [['drink',2],['band',2],['stock',10],['tin',2],['cloth',4]]
+ ]
+ const pool=pools[t],cells=[]
+ for(let n=1+roll(2);n>0;n--){
+  let [k,max]=pool.splice(roll(pool.length)-1,1)[0]
+  cells.push([k,roll(max)])
+ }
+ if(t===5||Math.random()<[.01,.02,.08,.09,.12,1,.03,.08][t]){
+  const k=rare49[roll(rare49.length)-1][0]
+  cells.push(packedGear(k,3,120+roll(80),{}))
+ }
+ return cells
+}
+const rare49=[
+ ['rescue49','消防隊の救助斧',3,3.15,16,786,8.8,[],'探索限定。木材に3倍の威力。強く押し戻す。'],
+ ['fang49','黒曜の牙',3,2.35,5,328,3.6,[],'探索限定。急所倍率 ×4。素早く切り込む短刀。'],
+ ['riot49','鎮圧ハンマー',3,2.95,18,920,9.4,[],'探索限定。命中時に周囲の敵も0.8秒ひるませる。']
+]
+for(let [id,name,tier,range,cost,ms,damage,bill,text] of rare49){
+ specials.push([id,name,tier,range,cost,ms,damage,bill,text]);newArms.push(id);equipment.push(id)
+ stats[id]={name,range,cost,ms,power:{[tier]:damage},text}
+ labelsByGrade[id]=[];labelsByGrade[id][tier]=name
+}
+
+
+
 const packKeys=[...fieldItems,...newArms,'oldhelmet','oldgloves','oldboots','leather','helmet','gloves','boots','chest','gun','club','pick','axe','shovel','stock','med','band','cure','tin','drink','meal','wood','metal','cloth','herb','wall','low','trap','gate','kit','vest','stone','steel','ore','forge','bench','parts','engine','tire','gas','bike','moto','wrench',...builds]
 const size={bag:Math.max(56,Math.ceil(packKeys.length/8)*8),depot:Math.max(30,Math.ceil(cargo.length/6)*6),box:18,trunk:24}
 const amount=(p,k)=>equipment.includes(k)?Number(owned(p,k)):k==='vest'?Number(p.vest>0):Number.isSafeInteger(p[k])&&p[k]>0?p[k]:0
 const sum=(a,k)=>a.reduce((n,c)=>n+(c?.[0]===k?c[1]:0),0)
-const validBox=i=>Number.isInteger(i)&&sites[i]?.kind==='box'
+const validBox=i=>site49(i)?.kind==='box'
 // A bag cell references the active item (-1) or a specific additional item.
 // Stats always come from authoritative gear, including for restored layouts.
 function wearing(p,k){return !!(outfit(p)&(1<<armorKeys.indexOf(k)))&&armorKeys.includes(k)}
@@ -2810,7 +2891,7 @@ return Array.from({length:z==='bag'&&Array.isArray(a)?Math.max(size.bag,Math.min
 let c=a?.[i]
 if(z!=='bag'&&legacy.includes(c?.[0])&&c.length===2)c=['old'+c[0],c[1]]
 if(z==='bag'&&Array.isArray(c)&&equipment.includes(c[0])&&Number.isInteger(c[4]))return c.slice(0,5)
-if(z==='trunk'&&Array.isArray(c)&&equipment.includes(c[0])&&c[1]===1&&extraGear(c[0],[{tier:c[2],hp:c[3]}]).length)return packedGear(c[0],c[2],clamp(c[3],0,lifeMax(c[0],c[2])),unpackGear(c))
+if((z==='trunk'||z==='box')&&Array.isArray(c)&&equipment.includes(c[0])&&c[1]===1&&extraGear(c[0],[{tier:c[2],hp:c[3]}]).length)return packedGear(c[0],c[2],clamp(c[3],0,lifeMax(c[0],c[2])),unpackGear(c))
 return Array.isArray(c)&&keys.includes(c[0])&&Number.isSafeInteger(c[1])&&c[1]>0?[c[0],c[1]]:null
 })
 }
@@ -2857,12 +2938,12 @@ if(cells.some(Boolean))w.chests[s]=cells
 }
 }
 function openBox(w,p,i){
-if(!validBox(i)||Math.hypot(p.x-sites[i].x,p.z-sites[i].z,p.y)>2.85||w.used[i]>w.t)return tell(p,'補給箱に近づいてください')
+if(!reach49(w,p,i,2.85))return tell(p,'補給箱に近づいてください')
 w.chests??={}
 if(!w.chests[i]){
-let o=sites[i],central=Math.abs(o.x)<10&&Math.abs(o.z)<10
-let a=central?[['stock',18],['wood',5],['ore',3],['cloth',2],['tin',1],['drink',1]]:supplies[venue(30*Math.floor(o.x/30)+15,30*Math.floor(o.z/30)+15)].map(c=>c.slice())
-if(Math.random()<.45)a.push(['cure',1])
+let o=site49(i),central=Math.abs(o.x)<10&&Math.abs(o.z)<10
+let a=o.id49?contents49(o):central?[['stock',18],['wood',5],['ore',3],['cloth',2],['tin',1],['drink',1]]:supplies[venue(30*Math.floor(o.x/30)+15,30*Math.floor(o.z/30)+15)].map(c=>c.slice())
+if(!o.id49&&Math.random()<.45)a.push(['cure',1])
 w.chests[i]=cleanCells(a,'box');award(p,12)
 }
 p.boxId=i
@@ -2929,7 +3010,7 @@ function putDown(w,p,q,a){
    let gear=p.gear[k]
    if(!gear||p.jobs.some(j=>recipes[j.i]?.tool===k))return tell(p,'製作完了までお待ちください')
    c=removePiece(p,a,i)
-  }else{c=a[i].slice();a[i]=null}
+  }else{c=a[i].slice();a[i]=null;if(from==='box'&&!a.some(Boolean)){delete w.chests[q.box];w.used[q.box]=w.t+210}}
  }else if(k==='vest'){
   c=[k,1,p.vest]
   if(p.gear.vests>0){p.gear.vests--;p.vest=100}else{p.vest=0;a[i]=null}
@@ -2975,8 +3056,8 @@ if(!q||typeof q!=='object')return
 let {op,from,to,i,j,box,src,dst,mode}=q
 let needBox=from==='box'||to==='box',needDepot=from==='depot'||to==='depot'
 if(needDepot&&!depot45(w,p))return tell(p,'共有倉庫は拠点コアの 5 m 以内で使えます')
-if(needBox&&(needDepot||!validBox(box)||box!==p.boxId||Math.hypot(p.x-sites[box].x,p.z-sites[box].z,p.y)>2.9||!w.chests?.[box]||w.used[box]>w.t))return tell(p,'この補給箱は現在使えません')
-let stash=false,zones={bag:reconcile(p,'bag')}
+if(needBox&&(needDepot||!reach49(w,p,box,2.9)||box!==p.boxId||!w.chests?.[box]||w.used[box]>w.t))return tell(p,'この補給箱は現在使えません')
+let stash=from==='box',zones={bag:reconcile(p,'bag')}
 if(from==='trunk'||to==='trunk'){
  let v=output||rideBy(w,q.ride)||w.parts.find(o=>o.id==='chest'&&o.i===q.ride)
  if(needBox||needDepot||!output&&!canLoad(w,p,v))return tell(p,'停車して荷台の近くで操作してください')
@@ -3027,9 +3108,10 @@ let half=Math.floor(n/2);a[t]=[k,half];moveOut(i,half)
 if(!b)return
 if(stash&&a!==b&&equipment.includes(k)&&['drop','quick'].includes(op)){
  if(op==='drop'&&(!Number.isInteger(j)||j<0||j>=b.length||!same(b[j],dst)))return changed()
- if(from==='trunk'){
+ if(from==='trunk'||from==='box'){
   if(!takeGear(a[i],op==='drop'?j:b.indexOf(null)))return tell(p,'空きマスを選んでください')
   a[i]=null
+  if(from==='box'&&!a.some(Boolean)){delete w.chests[box];w.used[box]=w.t+210}
  }else{
   let ix=op==='drop'?j:b.indexOf(null)
   if(ix<0||b[ix])return tell(p,'空きマスを選んでください')
@@ -3367,6 +3449,7 @@ if(d>range||dot<.2&&d>radius)return
 let score=d*(1-dot)*3+Math.max(0,d-radius)
 if(score<min){best={o,type};min=score}
 }
+for(let o of nearby49(p))if(Math.abs(o.x-p.x)<3&&Math.abs(o.z-p.z)<3&&reach49(w,p,o.id49,2.75))test(o,'box',2.75,.48)
 test(trader47,'merchant',3.5,1)
 for(let a of w.parts)test(a,a.id==='hub'?'core':'part',3,1)
 
@@ -3423,7 +3506,7 @@ function blockPower(tool,hit,p){
  if(tool==='wrench'&&[12,19,22].includes(hit.t))return 3
  if(hit.t===20)return 0
  let type=hit.t===24?(hit.label==='補強ゲート'||hit.label==='スパイク'?'pick':'axe'):affinity(hit.t)
- return (type===tool||type==='axe'&&(tool==='breaker'||tool==='pry48')?3:1)*(tool==='hands'?.5:p?1+.5*Math.max(0,grade(p,tool)-1):1)
+ return (type===tool||type==='axe'&&(tool==='breaker'||tool==='pry48'||tool==='rescue49')?3:1)*(tool==='hands'?.5:p?1+.5*Math.max(0,grade(p,tool)-1):1)
 }
 function impact(w,g,kind,dx=0,dz=0,head=false){
  let s=state(w)
@@ -3494,6 +3577,7 @@ function attack(w,p,k){
  }
  if(melee)wear(p,k)
  if(k==='smg'&&grade(p,k)===4)g.slow=Math.max(g.slow||0,.65)
+ if(k==='riot49')for(let e of w.mobs)if(dist(e,g)<2.3&&Math.abs(e.y-g.y)<1.7&&sight(w,p,e,true))e.stun=Math.max(e.stun||0,w.t+.8)
  if(k==='mallet48')g.stun=Math.max(g.stun||0,w.t+.4)
  if(k==='bat48')g.slow=Math.max(g.slow||0,1.2)
  if(k==='hook')g.slow=Math.max(g.slow||0,2)
@@ -3502,7 +3586,7 @@ function attack(w,p,k){
   const f=desired(p)
   for(let m of [...w.mobs])if(m!==g&&m.hp>0&&dist(m,p)<reach(k)&&Math.abs(p.y-m.y)<1.8&&(m.x-p.x)*f.x+(m.z-p.z)*f.z>dist(m,p)*(k==='glaive48'?.22:.52)&&sight(w,p,m,true))strikeEnemy(w,p,k,m,false,k==='great48'?.45:k==='glaive48'?.7:.6,.25)
  }
- strikeEnemy(w,p,k,g,head,head?(k==='rapier48'?4:k==='shiv'?3.5:k==='carbine'&&grade(p,k)===4?4:2.5):1,k.endsWith('48')?({staff48:1.04,mallet48:0.82,cleaver48:0.21,pry48:0.61,rapier48:0.14,bat48:0.96,mace48:1.2,glaive48:0.6,fork48:1.22,great48:1.25})[k]:k==='breaker'?1.85:melee?(k==='maul'?1.34:k==='shovel'?.55:k==='spear'?.68:.36):.12)
+ strikeEnemy(w,p,k,g,head,head?(k==='rapier48'||k==='fang49'?4:k==='shiv'?3.5:k==='carbine'&&grade(p,k)===4?4:2.5):1,k.endsWith('48')?({staff48:1.04,mallet48:0.82,cleaver48:0.21,pry48:0.61,rapier48:0.14,bat48:0.96,mace48:1.2,glaive48:0.6,fork48:1.22,great48:1.25})[k]:k==='rescue49'?1.51:k==='breaker'?1.85:melee?(k==='maul'?1.34:k==='shovel'?.55:k==='spear'?.68:.36):.12)
 }
 function strikeEnemy(w,p,k,g,head,factor,push){
  let damage=weaponDamage(k,grade(p,k))*(1+(firearm(k)?(head?.1*perkCount(p,9)+(p.gear[k]?.mods?.[4]===2?.15:0):0):.06*perkCount(p,7)))
@@ -3803,7 +3887,7 @@ function trade47(w,p,i,q){
 
 
 
-return {trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,depot45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,restoreDepot,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
+return {nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,depot45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,restoreDepot,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
 })()
 
 const $=id=>document.getElementById(id),T=THREE
@@ -4521,7 +4605,7 @@ function selectBarrel(k,instance=me.gear?.[k]){
 }
 
 for(let [k] of AV.specials){
- let g=gripTool(k,({staff48:1.22,mallet48:0.7,cleaver48:0.27,pry48:0.54,rapier48:0.26,bat48:0.56,mace48:0.73,glaive48:0.97,fork48:0.9,great48:0.34,shiv:.24,hook:1.05,sabre:.29,shockRod:.56,breaker:.89})[k],['hook','staff48','mallet48','bat48','fork48','glaive48'].includes(k)?umber:0x282f36)
+ let g=gripTool(k,({fang49:.27,rescue49:.84,riot49:.79,staff48:1.22,mallet48:0.7,cleaver48:0.27,pry48:0.54,rapier48:0.26,bat48:0.56,mace48:0.73,glaive48:0.97,fork48:0.9,great48:0.34,shiv:.24,hook:1.05,sabre:.29,shockRod:.56,breaker:.89})[k],['hook','staff48','mallet48','bat48','fork48','glaive48'].includes(k)?umber:0x282f36)
 
  const brass48=0xdfa943
  if(k==='staff48'){
@@ -4573,6 +4657,22 @@ for(let [k] of AV.specials){
  }
 
 
+ if(k==='rescue49'){
+  tube(g,0,.36,0,.029,.57,0xbe3a20).rotation.x=0
+  blade(g,[[-.18,.49],[-.232,.72],[.067,.733],[.22,.598],[.06,.633]],0xc02c21,.066)
+  blade(g,[[-.18,.49],[-.232,.72],[-.183,.72],[-.14,.53]],chrome,.072)
+  b(g,0,.63,0,.078,.19,.079,graphite)
+ }
+ if(k==='fang49'){
+  b(g,0,.113,0,.055,.024,.15,0xd9a84d)
+  blade(g,[[-.05,.132],[-.055,.29],[-.111,.46],[.035,.32],[.036,.133]],0x262438,.034)
+  blade(g,[[-.05,.132],[-.055,.29],[-.111,.46],[-.02,.303]],0x96bbdd,.038)
+ }
+ if(k==='riot49'){
+  bevel(g,0,.573,0,.17,.16,.35,.018,graphite)
+  for(let z of [-.166,.166]){b(g,0,.573,z,.18,.185,.034,chrome);b(g,0,.573,z*.75,.172,.17,.026,0x52c6d8)}
+  for(let y of [.26,.34,.42])tube(g,0,y,0,.028,.048,0xebb245).rotation.x=0
+ }
  if(k==='shiv')blade(g,[[-.036,.09],[-.027,.24],[0,.34],[.041,.132]],0xaba18e,.024)
  if(k==='hook')blade(g,[[-.03,.86],[-.075,1.17],[-.16,1.04],[-.091,1.25],[.032,1.27],[.025,.88]],chrome,.029)
  if(k==='sabre'){
@@ -4971,7 +5071,7 @@ function poseHero(g,a,t,d,ride){
   m.paint=tier
  }
 }
- let fx=a.handFx||0,k=ride?null:fx<5?AV.guns[fx-1]:AV.meleeWeapons[Math.floor((fx-5)/10)],phase=fx<5?0:((fx-5)%10)/9
+ let fx=a.handFx||0,k=ride?null:fx<5?AV.guns[fx-1]:AV.meleeWeapons[Math.floor((fx-5)/9)],phase=fx<5?0:((fx-5)%9)/8
  for(let n in g.tools)g.tools[n].visible=n===k
  let swing=k&&!AV.firearm(k)?Math.sin(phase*Math.PI):0
  g.step=(g.step||0)+d*(ride?Math.min(9,Math.abs(a.speed||0)*2):a.running?12:8)
@@ -5599,7 +5699,66 @@ let ink47=board47.getContext('2d');ink47.fillStyle='#0e2729';ink47.fillRect(0,0,
 const sign47=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(board47)}));sign47.position.y=2.87;sign47.scale.set(2.6,.57,1);stall47.add(sign47)
 
 
+
+const furniture49=[]
+function make49(t){
+ const g=group(),B=(x,y,z,w,h,d,c)=>box(x,y,z,w,h,d,c,g)
+ const dark=0x262d30,steel=0x919a99,amber=0xe89f3b,red=0xb63a2c
+ if(t<2){
+  let frame=t?0x91b7b7:0x895435
+  B(0,.9,-.24,.92,1.8,.08,t?0x355260:0x533625)
+  for(let j of [-1,1])B(j*.43,.9,0,.07,1.8,.55,frame)
+  for(let i=0;i<5;i++)B(0,.08+i*.43,0,.92,.075,.58,frame)
+  for(let i=0;i<4;i++)for(let j=0;j<3;j++){
+   let x=-.26+j*.24,y=.12+i*.43,h=.16+((i*3+j)%3)*.05
+   if(i===j)continue
+   B(x,y+h/2,.04,.15,h,.19,t?0xe6e6db:[0x9b4831,0x748038,0xefc384][i%3])
+   B(x,y+h*.65,.14,.14,.047,.016,t?red:amber)
+   B(x,y+h,.04,.115,.035,.12,t?0x407478:steel)
+  }
+  if(t){B(0,1.66,.3,.37,.36,.03,0xf1f0de);B(0,1.66,.32,.26,.08,.02,red);B(0,1.66,.32,.08,.26,.02,red)}
+ }else if(t===3||t===7){
+  const c=t===7?0x556740:0x9b6041
+  B(0,.24,0,.64,.43,.41,c);B(0,.46,0,.51,.07,.32,c)
+  B(0,.54,0,.18,.04,.06,dark)
+  for(let j of [-1,1]){
+   B(.072*j,.51,0,.038,.09,.06,dark)
+   B(.195*j,.25,0,.055,.47,.43,dark)
+   B(.195*j,.29,.22,.088,.072,.03,steel)
+  }
+  B(0,.16,.24,.32,.19,.1,c);B(0,.25,.3,.29,.028,.02,amber)
+  if(t===7)B(0,.38,-.23,.76,.16,.16,0x8c8455)
+ }else{
+  const c=t===2?red:t===5?0x2e3844:t===4?0x56603b:0x93613e
+  B(0,.21,0,.89,.41,.61,c);B(0,.432,0,.93,.072,.65,t===6?0xb5824f:c)
+  B(0,.35,0,.911,.03,.63,dark)
+  for(let j of [-1,1]){
+   B(j*.31,.24,0,.052,.47,.663,t===5?amber:dark)
+   B(j*.31,.35,.34,.08,.1,.032,steel)
+  }
+  B(0,.51,0,.22,.07,.09,dark)
+  if(t===5||t===4)for(let n=-1;n<=1;n++)B(n*.095,.205,.315,.045,.14,.025,t===5?0x71e2ed:amber)
+ }
+ B(0,t<2?1.86:.58,0,.065,.065,.065,t===5?0x68e7ff:amber).material.emissive.set(t===5?0x47c4e0:0xc68122)
+ return g
+}
+let refreshLoot49=-1
+function render49(w,p,sec){
+ if(sec>=refreshLoot49&&sec-refreshLoot49<.14)return
+ refreshLoot49=sec
+ let n=[]
+ for(let o of AV.nearby49(p)){
+  if(AV.dist(p,o)>34||!AV.visible49(w,o))continue
+  let t=o.type49,pool=furniture49[t]??=[],j=n[t]||0
+  let g=pool[j]??=make49(t);n[t]=j+1
+  g.position.set(o.x,0,o.z);g.rotation.y=o.turn;g.visible=true
+ }
+ furniture49.forEach((pool,t)=>{for(let j=n[t]||0;j<pool.length;j++)pool[j].visible=false})
+}
+
+
 function draw(w,p,opts,sec,d){
+render49(w,p,sec)
 dealer47.rotation.y=Math.atan2(p.x-AV.trader47.x,p.z-AV.trader47.z);poseHero(dealer47,{remoteMask:2,gear:{}},sec,d,false)
 showFalls44(w,p);drawLoot(w,p,opts,sec);drawThrows(w,p,sec,opts)
 let {menu,preview,ads,yaw,pitch,recoil,melee,fov}=opts
@@ -5775,7 +5934,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley48-'+c.toLowerCase()
+const inviteID=c=>'ashvalley49-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -6156,7 +6315,7 @@ function readInput(s,q,reliable){
    return
   }
   if(!p.online)AV.join(world,p.id,p.name)
-  p.yaw=a;p.pitch=b;s.k={};s.k.aimGun=AV.guns[q.fx-1];p.handFx=Number.isInteger(q.fx)&&q.fx>=0&&q.fx<245?q.fx:0
+  p.yaw=a;p.pitch=b;s.k={};s.k.aimGun=AV.guns[q.fx-1];p.handFx=Number.isInteger(q.fx)&&q.fx>=0&&q.fx<248?q.fx:0
   for(let k of ['forward','back','left','right','run','ads','jump','leanL','leanR'])s.k[k]=q.keys?.[k]===true
  }
  if(reliable&&q.active&&p.online&&Array.isArray(q.actions)&&q.actions.length){
@@ -6238,7 +6397,7 @@ function snapshot(s,force=false){
   let equip=Object.fromEntries(equipFields.map(k=>[k,p[k]]));equip.grace=p.grace||0
   let names=[me.name,...[1,2,3].map(i=>links.get(i)?.live?world.players[idFor(i)].name:null)]
   AV.reconcile(world.depot,'depot')
-  let boxId=AV.validBox(p.boxId)&&AV.dist(AV.sites[p.boxId],p)<=2.9?p.boxId:-1
+  let boxId=AV.validBox(p.boxId)&&AV.reach49(world,p,p.boxId,2.9)?p.boxId:-1
   let fleet=world.rides.map(v=>{
    let a=AV.rider(world,v)
    return {condition:Math.ceil(v.condition*100)/100,fuel:Math.ceil(v.fuel),id:v.id,i:v.i,x:a?0:v.x,z:a?0:v.z,y:a?0:v.y,yaw:a?0:v.yaw,pilot:a?.id||'',cells:AV.vehicleNear(world,p,v)?v.cells:undefined}
@@ -6344,7 +6503,7 @@ function swingByte(){
  let i=AV.meleeWeapons.indexOf(strike?.k||held())
  if(!playing||me.vehicle)return 0
  if(i<0)return AV.guns.indexOf(held())+1
- return 5+i*10+(strike?Math.round(AV.clamp((performance.now()-strike.start)/strike.length,0,1)*9):9)
+ return 5+i*9+(strike?Math.round(AV.clamp((performance.now()-strike.start)/strike.length,0,1)*8):8)
 }
 function controls(){return {...keys,aimGun:armed()?held():null,ads:!!keys.ads&&armed()}}
 function sync(force=false){
@@ -6917,7 +7076,7 @@ $('bind_'+k).onclick=()=>{waiting=k;$('bind_'+k).textContent='入力待ち…';$
 inventory(body)
 }else{
 $('hint').textContent='Esc でメニューに戻ります'
-body.innerHTML='<div class="manual"><b>支えと崩落</b><p>地面までつながる柱を立て、床を横に延ばします。木材は3マス、梁は6マス、鋼材は8マスが目安。張り出した先に壁を積むと支えを余分に使います。橙色の設置予告は支え不足。点滅したら離れてください。4マスを超える落下でブロックが砕け、落下物に当たると負傷します。</p><b>鉱脈を探す</b><p>色の付いた岩をツルハシで採掘すると威力3倍。石炭は炉の燃料にできます。地下の採掘跡は鉱脈が多く、深く掘ると銀や金が見つかります。クラフトの「鉱業」で精錬と加工のレシピを確認できます。</p>'+AV.gems43.map(([k,name,,,hp,n,place,use])=>'<p>'+icon(k)+' '+name+' ×'+n+'　'+place+'　／　'+use+'</p>').join('')+'<b>山地と川</b><p>東西方向の道路をたどると橋に出ます。川は徒歩で渡れますが移動が遅くなります。白い山頂と青い川は地図で確認できます。</p><b>武器</b><p>装備から槍・大槌を手作りできます。マチェットや銃は作業台で製作。銃は共通弾薬で、短機関銃は長押しで連射します。</p><b>探索と潜伏</b><p>Mの地図で施設を探せます。市街地の補給箱は施設ごとに内容が違います。郊外の黄色い帯の備蓄ケースは斧で解体。白い服の叫び屋に見つかると周囲の感染者が集まります。物陰に隠れ、しゃがんで音を立てずに離れましょう。</p><b>石の斧から始める</b><p>'+cap('inventory')+' → クラフト'+' の「道具」で木材 2 と石 3 を使って石の斧を作ります。空のベルト枠では素手で採掘・攻撃できます。素材を集め、石の道具を鉄、鋼鉄の順で強化しましょう。木製バットは「装備」で作れます。</p><b>炉と作業台</b><p>「設備」で炉を作り、ベルトから設置。正面で '+cap('use')+' を押し、木材を燃料に鉄原料から鉄、鉄から鋼鉄を精錬します。鉄原料は廃車・鉄鉱石・補給箱から入手できます。鉄ができたら作業台を設置。鉄・鋼鉄の武器や道具は作業台で製作します。設備から 3 m 以内で予約すると、その場を離れても作業は続きます。設備を回収したり壊されたりすると予約した素材が戻ります。</p><b>レンチと特殊操作</b><p>道具で木材 1 と鉄 3 からレンチを製作。廃車の車体を叩くとガソリンと機械部品が手に入り、一部の車体からエンジンも回収できます。黒いタイヤからはタイヤと機械部品を回収できます。車両や設備に向かって '+cap('use')+' を長押しし、マウスを動かして離すと操作を実行します。中央で離すとキャンセルします。</p><b>自転車・バイク</b><p>作業台で「乗り物」を選び、製作後はベルトから平らな地面に設置。正面で '+cap('use')+' を押して乗り降りします。'+cap('forward')+' で前進、'+cap('back')+' で後退、マウスまたは左右の移動キーで旋回、'+cap('run')+' で加速、'+cap('jump')+' でブレーキ。停車して '+cap('reload')+' で荷台を開けます。バイクは廃車を解体して得たガソリンで走り、自転車は加速時に持久力を消費します。停車中に荷台で給油・修理できます。空で修理済みの車両は降りて '+cap('remove')+' で回収できます。</p><b>耐久と修理</b><p>敵・ブロックへの打撃と発砲で耐久が 1 減ります。破損しても装備は残ります。'+cap('inventory')+' で品物を選び「修理する」で素材を消費して全回復。強化でも耐久は全回復します。</p><b>ベルトと手持ちの操作</b><p>数字キーかホイールで持ち替え、'+cap('fire')+' で手に持った物を使います。ピストルは射撃。バット・ツルハシ・斧・ショベルは 3 m 以内を狙って近接攻撃。長押しで連続して振り、手前にあるブロックも壊せます。ブロックや防衛設備を選ぶと設置位置が表示されます。緑色の位置に '+cap('fire')+' または '+cap('ads')+' で設置します。'+cap('inventory')+' で所持品を開き、ベルトにドラッグして登録できます。</p><b>採掘とブロック建築</b><p>ツルハシは石・鉄、斧は木、ショベルは土や草地へのダメージが 3 倍です。道具はリュックからベルトに登録できます。スパイクは 1 マスの床に設置します。土は草地から入手し、木材・石材・鋼材・ガラスブロックは '+cap('inventory')+' → クラフト'+' の「ブロック」で製作します。'+cap('jump')+' で飛び上がり、足元にも置けます。地下は 12 m まで。崖下では掘った土で足場を作りましょう。</p><b>エリアマップ</b><p>'+cap('atlas')+' で周辺地図を開閉。北が上で、1 区画は 30 m 四方です。街の外は近づくと生成されます。地図をクリックすると自分だけの目的地を指定でき、ミニマップにも紫色の印が出ます。地図を開いている間も敵は動きます。</p><b>サバイバルの基本</b><p>'+cap('jump')+' でジャンプ。低いバリケードを飛び越えられます。'+cap('crouch')+' でしゃがむと気づかれにくくなります。銃声には遠くの感染者も反応します。橙色の服は俊足、ヘルメットは重装です。'+cap('melee')+' で近接攻撃。7 日ごとに大群が出現します。</p><p>ホストのリュックにある拠点コアをベルトに登録して設置します。設備タブからも製作できます。ワールドに1基まで。共有倉庫はコアの5 m以内で利用でき、特殊操作で修理・移設ができます。</p><b>所持品・製作</b><p>'+cap('inventory')+' で所持品を開き、ドラッグで移動や交換、Ctrl＋ドラッグで分割。ベルトにドラッグすると登録できます。補給箱や拠点コアで '+cap('use')+' を押し、右クリックか Ctrl＋左クリックでひと束ずつ移動。数字かホイールで持ち替え、'+cap('fire')+' で使用。'+cap('inventory')+' → クラフト'+' で製作、技能タブでレベルアップ時のポイントを振り分けます。所持品や製作画面でも時間は進みます。</p><p>'+cap('eat')+' で食事、'+cap('drink')+' で水分補給、'+cap('band')+' で止血、'+cap('med')+' で回復。感染には抗感染薬。感染が進むと持久力の回復が鈍り、100% で体力も減少します。鉄板ベストは自動装備です。'+cap('kit')+' で補強キットを使い防壁を強化できます。</p><b>01　／　物資の確保</b><p>木・廃車・黄色い箱の近くで正面を向いて '+cap('use')+'。壊した地形は保存されます。空にした箱は210秒で補充されます。マップの黄色は物資、赤は感染者、水色は仲間、白い菱形は拠点コアです。</p><b>02　／　拠点を築く</b><p>'+cap('inventory')+' → クラフト'+' で製作。防壁やゲートをベルトで選び、'+cap('reload')+' で90度回転、緑の場所で '+cap('fire')+' を押して設置。'+cap('use')+' でゲートを開閉、'+cap('repair')+' で修理、'+cap('remove')+' で建築物を回収できます。</p><b>03　／　夜間防衛</b><p>マップの緑の＄が交易所（X −5.5、Z 5.5）。店員に向かって操作キーで売買します。初期所持金は100。毎朝6時に補充します。</p><p>19時に感染者が加速。コアは設置しただけでは襲撃されません。操作して稼働すると翌日21時に襲撃が始まり、終了まで解除・回収・破壊できません。強化すると耐久値、敵の数、報酬が増えます。翌1時まで守ると、近くに金色のボーナスチェストが出現します。報酬は全員で共有。7日ごとの大襲撃は報酬が増えます。停止した拠点コアは木材と鉄で修理できます。倒れても6秒で復帰します。</p><b>04　／　招待URLで協力プレイ</b><p>ホストは「部屋を作る」で招待URLを発行し、「招待URLをコピー」で友人に共有します。受け取った人はPCのブラウザで開いて「参加する」を押してください。ホストを含め最大4人です。招待URLはこの部屋を閉じるまで有効です。部屋コードからも参加できます。</p><p>設定とソロの進行は自分のブラウザに、協力時の進行はホストのブラウザに保存されます。同じURLまたは同じファイルを同じブラウザで開くと、前のキャラクターで再開できます。ホストのタブは開いたままにしてください。回線の組み合わせによっては直接接続できません。</p></div>'
+body.innerHTML='<div class="manual"><b>支えと崩落</b><p>地面までつながる柱を立て、床を横に延ばします。木材は3マス、梁は6マス、鋼材は8マスが目安。張り出した先に壁を積むと支えを余分に使います。橙色の設置予告は支え不足。点滅したら離れてください。4マスを超える落下でブロックが砕け、落下物に当たると負傷します。</p><b>鉱脈を探す</b><p>色の付いた岩をツルハシで採掘すると威力3倍。石炭は炉の燃料にできます。地下の採掘跡は鉱脈が多く、深く掘ると銀や金が見つかります。クラフトの「鉱業」で精錬と加工のレシピを確認できます。</p>'+AV.gems43.map(([k,name,,,hp,n,place,use])=>'<p>'+icon(k)+' '+name+' ×'+n+'　'+place+'　／　'+use+'</p>').join('')+'<b>山地と川</b><p>東西方向の道路をたどると橋に出ます。川は徒歩で渡れますが移動が遅くなります。白い山頂と青い川は地図で確認できます。</p><b>武器</b><p>装備から槍・大槌を手作りできます。マチェットや銃は作業台で製作。銃は共通弾薬で、短機関銃は長押しで連射します。</p><b>探索と潜伏</b><p>Mの地図で施設を探せます。市街地の補給箱は施設ごとに内容が違います。郊外の黄色い帯の備蓄ケースは斧で解体。白い服の叫び屋に見つかると周囲の感染者が集まります。物陰に隠れ、しゃがんで音を立てずに離れましょう。</p><b>石の斧から始める</b><p>'+cap('inventory')+' → クラフト'+' の「道具」で木材 2 と石 3 を使って石の斧を作ります。空のベルト枠では素手で採掘・攻撃できます。素材を集め、石の道具を鉄、鋼鉄の順で強化しましょう。木製バットは「装備」で作れます。</p><b>炉と作業台</b><p>「設備」で炉を作り、ベルトから設置。正面で '+cap('use')+' を押し、木材を燃料に鉄原料から鉄、鉄から鋼鉄を精錬します。鉄原料は廃車・鉄鉱石・補給箱から入手できます。鉄ができたら作業台を設置。鉄・鋼鉄の武器や道具は作業台で製作します。設備から 3 m 以内で予約すると、その場を離れても作業は続きます。設備を回収したり壊されたりすると予約した素材が戻ります。</p><b>レンチと特殊操作</b><p>道具で木材 1 と鉄 3 からレンチを製作。廃車の車体を叩くとガソリンと機械部品が手に入り、一部の車体からエンジンも回収できます。黒いタイヤからはタイヤと機械部品を回収できます。車両や設備に向かって '+cap('use')+' を長押しし、マウスを動かして離すと操作を実行します。中央で離すとキャンセルします。</p><b>自転車・バイク</b><p>作業台で「乗り物」を選び、製作後はベルトから平らな地面に設置。正面で '+cap('use')+' を押して乗り降りします。'+cap('forward')+' で前進、'+cap('back')+' で後退、マウスまたは左右の移動キーで旋回、'+cap('run')+' で加速、'+cap('jump')+' でブレーキ。停車して '+cap('reload')+' で荷台を開けます。バイクは廃車を解体して得たガソリンで走り、自転車は加速時に持久力を消費します。停車中に荷台で給油・修理できます。空で修理済みの車両は降りて '+cap('remove')+' で回収できます。</p><b>耐久と修理</b><p>敵・ブロックへの打撃と発砲で耐久が 1 減ります。破損しても装備は残ります。'+cap('inventory')+' で品物を選び「修理する」で素材を消費して全回復。強化でも耐久は全回復します。</p><b>ベルトと手持ちの操作</b><p>数字キーかホイールで持ち替え、'+cap('fire')+' で手に持った物を使います。ピストルは射撃。バット・ツルハシ・斧・ショベルは 3 m 以内を狙って近接攻撃。長押しで連続して振り、手前にあるブロックも壊せます。ブロックや防衛設備を選ぶと設置位置が表示されます。緑色の位置に '+cap('fire')+' または '+cap('ads')+' で設置します。'+cap('inventory')+' で所持品を開き、ベルトにドラッグして登録できます。</p><b>採掘とブロック建築</b><p>ツルハシは石・鉄、斧は木、ショベルは土や草地へのダメージが 3 倍です。道具はリュックからベルトに登録できます。スパイクは 1 マスの床に設置します。土は草地から入手し、木材・石材・鋼材・ガラスブロックは '+cap('inventory')+' → クラフト'+' の「ブロック」で製作します。'+cap('jump')+' で飛び上がり、足元にも置けます。地下は 12 m まで。崖下では掘った土で足場を作りましょう。</p><b>エリアマップ</b><p>'+cap('atlas')+' で周辺地図を開閉。北が上で、1 区画は 30 m 四方です。街の外は近づくと生成されます。地図をクリックすると自分だけの目的地を指定でき、ミニマップにも紫色の印が出ます。地図を開いている間も敵は動きます。</p><b>サバイバルの基本</b><p>'+cap('jump')+' でジャンプ。低いバリケードを飛び越えられます。'+cap('crouch')+' でしゃがむと気づかれにくくなります。銃声には遠くの感染者も反応します。橙色の服は俊足、ヘルメットは重装です。'+cap('melee')+' で近接攻撃。7 日ごとに大群が出現します。</p><p>ホストのリュックにある拠点コアをベルトに登録して設置します。設備タブからも製作できます。ワールドに1基まで。共有倉庫はコアの5 m以内で利用でき、特殊操作で修理・移設ができます。</p><b>所持品・製作</b><p>'+cap('inventory')+' で所持品を開き、ドラッグで移動や交換、Ctrl＋ドラッグで分割。ベルトにドラッグすると登録できます。補給箱や拠点コアで '+cap('use')+' を押し、右クリックか Ctrl＋左クリックでひと束ずつ移動。数字かホイールで持ち替え、'+cap('fire')+' で使用。'+cap('inventory')+' → クラフト'+' で製作、技能タブでレベルアップ時のポイントを振り分けます。所持品や製作画面でも時間は進みます。</p><p>'+cap('eat')+' で食事、'+cap('drink')+' で水分補給、'+cap('band')+' で止血、'+cap('med')+' で回復。感染には抗感染薬。感染が進むと持久力の回復が鈍り、100% で体力も減少します。鉄板ベストは自動装備です。'+cap('kit')+' で補強キットを使い防壁を強化できます。</p><b>01　／　物資の確保</b><p>木・廃車・黄色い箱の近くで正面を向いて '+cap('use')+'。壊した地形は保存されます。空にした箱は210秒で補充されます。マップの黄色は物資、赤は感染者、水色は仲間、白い菱形は拠点コアです。</p><b>02　／　拠点を築く</b><p>'+cap('inventory')+' → クラフト'+' で製作。防壁やゲートをベルトで選び、'+cap('reload')+' で90度回転、緑の場所で '+cap('fire')+' を押して設置。'+cap('use')+' でゲートを開閉、'+cap('repair')+' で修理、'+cap('remove')+' で建築物を回収できます。</p><b>03　／　夜間防衛</b><p>棚、カバンや箱に近づき、操作キーで探索。救急棚には薬、工具箱には部品、水色の印がある武器ケースには製作できない武器が入っています。中身は仲間と共有します。</p><p>マップの緑の＄が交易所（X −5.5、Z 5.5）。店員に向かって操作キーで売買します。初期所持金は100。毎朝6時に補充します。</p><p>19時に感染者が加速。コアは設置しただけでは襲撃されません。操作して稼働すると翌日21時に襲撃が始まり、終了まで解除・回収・破壊できません。強化すると耐久値、敵の数、報酬が増えます。翌1時まで守ると、近くに金色のボーナスチェストが出現します。報酬は全員で共有。7日ごとの大襲撃は報酬が増えます。停止した拠点コアは木材と鉄で修理できます。倒れても6秒で復帰します。</p><b>04　／　招待URLで協力プレイ</b><p>ホストは「部屋を作る」で招待URLを発行し、「招待URLをコピー」で友人に共有します。受け取った人はPCのブラウザで開いて「参加する」を押してください。ホストを含め最大4人です。招待URLはこの部屋を閉じるまで有効です。部屋コードからも参加できます。</p><p>設定とソロの進行は自分のブラウザに、協力時の進行はホストのブラウザに保存されます。同じURLまたは同じファイルを同じブラウザで開くと、前のキャラクターで再開できます。ホストのタブは開いたままにしてください。回線の組み合わせによっては直接接続できません。</p></div>'
 }}
 const goods={
  gun:['AV-9 ピストル','12 発装填。照準を合わせて頭部を狙うと威力が 2.5 倍。','M3 8h26v6H16l-2 5h-4l-2 7H3l3-12H3z M10 14h5l-2 4h-4'],
@@ -6950,6 +7109,9 @@ const silhouettes={
 }
 for(let k of AV.newArms){let a=AV.stats[k];goods[k]=[a.name,a.text+(a.size?' 共通弾薬を使用。':'')]}
 Object.assign(silhouettes,{
+rescue49:'M4 54L46 12L52 18L10 60Z M13 7L34 5L60 38L38 24L26 38L6 23Z',
+ fang49:'M7 53L24 36L29 41L12 58Z M14 31L34 51L38 47L30 38Q56 26 57 3L22 31Z',
+ riot49:'M5 53L37 21L44 28L12 60Z M17 12L29 1L63 35L50 47Z',
 staff48:'M4 54L54 4L60 10L10 60Z M40 10L54 24L58 20L44 6Z',
 mallet48:'M6 52L37 21L44 28L13 59Z M18 14L33 3L59 28L46 43Z',
 cleaver48:'M4 54L24 34L30 40L10 60Z M16 30L42 4L60 22L35 47Z',
@@ -7560,7 +7722,7 @@ function servicePanel(v){
 function cargoHTML(z,c){
 let a=zoneCells(z),near=canReach(),busy=z==='box'&&!world.chests?.[boxIndex]&&!(world.used[boxIndex]>world.t)
 let active=c&&selected.z!=='wear'&&near&&(selected.z===z||AV.cargo.includes(c[0])||z==='trunk'&&currentTrunk()?.id==='chest'&&isEquipment(c[0]))
-let label=z==='trunk'?(currentTrunk()?.id==='chest'?currentTrunk().label:currentTrunk()?titleOf(currentTrunk().id)+' の荷台':'荷台'):z==='depot'?'共有倉庫':'補給箱'
+let label=z==='trunk'?(currentTrunk()?.id==='chest'?currentTrunk().label:currentTrunk()?titleOf(currentTrunk().id)+' の荷台':'荷台'):z==='depot'?'共有倉庫':AV.site49(boxIndex)?.label||'補給箱'
 return '<aside class="locker"><div class="inventoryLine"><h3>'+label+' <small>'+capacity(a)+'</small></h3><button data-sort="'+z+'" '+(!near?'disabled':'')+'>整理</button></div>'+gridHTML(z)+(z==='trunk'?servicePanel(currentTrunk()):'')+
 '<div class="lockerFoot">'+(busy?'中身を確認中…':!near?z==='trunk'?'車両を停めて近くで操作してください':z==='box'?'回収完了　この箱は空です':'拠点コアから 5 m 以内で出し入れできます':c?'<strong>'+(c.length>2?AV.gearName(c[0],c[2]):titleOf(c[0]))+'</strong>　× '+c[1]+(active?'':'　装備中のため移動不可'):'品物を選択してください')+'</div>'+
 '<div class="iActions"><button id="moveOne" '+(!active?'disabled':'')+'>1 個移す</button><button id="moveStack" '+(!active?'disabled':'')+'>'+(selected.z==='bag'?'預ける':'受け取る')+'</button><button class="primary" id="takeAll" '+(!near||!a.some(Boolean)?'disabled':'')+'>すべて回収'+(z==='box'||z==='trunk'?'　'+key('reload'):'')+'</button></div></aside>'
@@ -7688,7 +7850,7 @@ function inventory(body){
 $('modal').className='workshop supply'
 $('heading').innerHTML='装備と製作 <span id="packStatus"></span>'
 $('subhead').textContent='FIELD KIT'
-body.innerHTML='<div class="row packnav"><div><button data-tab="bag">所持品　'+key('inventory')+'</button><button data-tab="make">クラフト</button>'+(trunkID?'<button data-tab="trunk">'+(currentTrunk()?.id==='chest'?'チェスト':'荷台')+'</button>':'')+(boxIndex>=0?'<button data-tab="box">補給箱</button>':'')+'<button data-tab="depot">共有倉庫</button><button data-tab="skills">技能</button></div><input id="recipeFind" type="search" hidden maxlength="36" placeholder="全レシピから検索" aria-label="全レシピから検索"><span id="rank"></span></div><div id="packMain"></div><div id="jobs"></div>'
+body.innerHTML='<div class="row packnav"><div><button data-tab="bag">所持品　'+key('inventory')+'</button><button data-tab="make">クラフト</button>'+(trunkID?'<button data-tab="trunk">'+(currentTrunk()?.id==='chest'?'チェスト':'荷台')+'</button>':'')+(boxIndex>=0?'<button data-tab="box">'+(AV.site49(boxIndex)?.label||'補給箱')+'</button>':'')+'<button data-tab="depot">共有倉庫</button><button data-tab="skills">技能</button></div><input id="recipeFind" type="search" hidden maxlength="36" placeholder="全レシピから検索" aria-label="全レシピから検索"><span id="rank"></span></div><div id="packMain"></div><div id="jobs"></div>'
 let find=$('recipeFind')
 find.oninput=()=>{recipeQuery=find.value.normalize('NFKC').trim().toLowerCase();filter='全て';batchSize=1;drawn='';updateCards()}
 find.onkeydown=e=>{if(e.code!=='Tab')e.stopPropagation();if(e.isComposing)return;if(e.code==='Escape'){e.preventDefault();find.value='';find.oninput();find.blur()}if(e.code==='Enter')find.blur()}
@@ -8022,7 +8184,7 @@ function wheelItems(){
    if(!core&&!a.o.bonus){add('補強','キット '+me.kit,()=>send('kit'));add('回収',a.o.label,()=>send('remove'))}
    else if(core)add('コアを回収','完全修理・待機中',()=>send('remove'))
   }else{
-   if(a?.type==='box')add('補給箱','開く',()=>tapUse())
+   if(a?.type==='box')add(a.o.label||'補給箱','開く',()=>tapUse())
    let k=held(),bill=AV.repairBill(me,k)
    if(bill)add('修理',titleOf(bill.mat)+' × '+bill.qty,bill.qty&&me[bill.mat]>=bill.qty&&(()=>send('mend',k)))
    add('所持品','リュック',()=>openCraft('bag'))
@@ -8130,7 +8292,7 @@ if(AV.doorAt(world,{...me,yaw,pitch}))return send('use')
 let machine=stationFocus();if(machine)return atStation(machine)
 let t=AV.target(world,{...me,yaw})
 if(t?.type==='box'){
-boxIndex=AV.sites.indexOf(t.o);send('openBox',boxIndex);openCraft('box');return
+boxIndex=t.o.id49??AV.sites.indexOf(t.o);send('openBox',boxIndex);openCraft('box');return
 }
 if(t?.type==='merchant'){keys={};playing=false;releaseShortcuts();panel('trade47');if(!freeMouse)document.exitPointerLock();return}
 if(t?.type==='core'){keys={};playing=false;releaseShortcuts();hubId46=t.o.i;panel('hub46');if(!freeMouse)document.exitPointerLock();return}
@@ -8468,7 +8630,7 @@ if(a){
 let o=a.o
 if(a.type==='core')hint='拠点コア　'+w.core+ ' / '+a.o.max+'　'+cap('use')+' 管理・長押しで整備'
 else if(a.type==='part')hint=(o.reinforced?'強化済 ':'')+o.label+'　'+o.hp+' / '+o.max+'　'+(o.id==='gate'?cap('use')+' 開閉　':'')+cap('use')+' 長押しで特殊操作'
-else hint=cap('use')+'　'+({wood:'木材を採取',metal:'廃車を解体・ガソリン回収',box:'補給箱を開ける'}[a.type])
+else hint=cap('use')+'　'+({wood:'木材を採取',metal:'廃車を解体・ガソリン回収',box:(a.o.label||'補給箱')+'を調べる'}[a.type])
 }
 hint=handHUD(p,preview,hint)
 let focus=stationFocus()
