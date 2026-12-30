@@ -617,7 +617,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">操作・音量設定</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.61 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.62 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -6476,7 +6476,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley61-'+c.toLowerCase()
+const inviteID=c=>'ashvalley62-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -8409,18 +8409,18 @@ function current40(){if(packTab==='mill59')return world.parts.find(o=>o.i===focu
 function stationPanel40(o){
  const f=o.fuel,isForge=o.id==='forge',cells=o.cells||Array(24).fill(null)
  const fuel=f?AV.fuel40[f.k]*f.n-f.used:0
- const options=Object.entries(AV.fuel40).map(([k,n])=>`<button data-feed="${k}" ${!me[k]||f&&f.k!==k?'disabled':''} title="1個追加。Shift＋クリックですべて投入">${titleOf(k)}<b>＋${n}回</b></button>`).join('')
+ const options=Object.entries(AV.fuel40).map(([k,n])=>`<button data-feed="${k}" ${!me[k]||f&&f.k!==k?'disabled':''} title="左クリックで1個、右クリック・Ctrl＋左クリック・Shift＋クリックでまとめて投入">${titleOf(k)}<b>＋${n}回</b></button>`).join('')
  let contents=cells.map((c,i)=>c?`<button data-take40="${i}" title="${c[2]?AV.gearName(c[0],c[2]):titleOf(c[0])}　×${c[1]}　クリック・右クリック・Ctrl＋左クリックで回収">${icon(c[0],c[2])}<b>${c[2]?'T'+c[2]:c[1]}</b></button>`:'<span></span>').join('')
  return `<div class="closet"><section class="machine40"><header>${AV.stationTitle[o.id]} <small>#${o.i}</small><b>${AV.pause40(o)||(o.jobs?.length?'稼働中':'待機中')}</b></header>
- ${isForge?`<div class="fire40"><button id="fuel40" title="木材・石炭・ガソリンをドラッグ。クリックで未使用分を取り出す">${f?icon(f.k):'<strong>＋</strong>'}<span>${f?titleOf(f.k)+' ×'+f.n:'燃料を投入'}<b>残り ${fuel} 回</b></span></button><div>${options}</div>
- ${f?.used&&f.n===1&&!o.jobs?.length?'<button data-discard40="1">残りの火を消す</button>':'<small>Shift＋クリックで全投入</small>'}</div>`:''}
+ ${isForge?`<div class="fire40"><button id="fuel40" title="木材・石炭・ガソリンをドラッグ。右クリック・Ctrl＋左クリックで未使用分を取り出す">${f?icon(f.k):'<strong>＋</strong>'}<span>${f?titleOf(f.k)+' ×'+f.n:'燃料を投入'}<b>残り ${fuel} 回</b></span></button><div>${options}</div>
+ ${f?.used&&f.n===1&&!o.jobs?.length?'<button data-discard40="1">残りの火を消す</button>':'<small>右クリック・Ctrl＋左クリックで全投入</small>'}</div>`:''}
  <header>完成品 <small>${capacity(cells)}</small></header><div class="output40">${contents}</div><button data-take40="all" ${!cells.some(Boolean)?'disabled':''}>すべて回収</button></section></div>`
 }
 function operate40(op,args={}){
  const o=current40();if(o)send('machine40',o.i,{op,...args})
 }
 function stationClick40(b,d,e){
- if(d.feed)return operate40('load',{k:d.feed,n:e.shiftKey?999:1})
+ if(d.feed)return operate40('load',{k:d.feed,n:e.shiftKey||e.ctrlKey||e.type==='contextmenu'?999:1})
  if(d.discard40)return operate40('discard')
  if(b.id==='fuel40')return operate40('unload')
  if(d.take40!==undefined){
@@ -8505,7 +8505,7 @@ if(document.querySelector('.output40'))document.querySelector('.output40').scrol
 }
 updateJobs40()
 if($('condition'))$('condition').innerHTML='体力 '+Math.ceil(p.hp)+'　満腹 '+Math.ceil(p.food)+'　水分 '+Math.ceil(p.water)+'<br>'+healthText(p)
-let help=current40()?(current40().id==='mill58'?'右クリック または Ctrl＋左クリック　／　リュックから投入・完成品を回収':current40().id==='camp50'?'木材1で1回調理　／　右クリック・Ctrl＋左クリックで回収':current40().id==='forge'?'燃料はドラッグで投入　／　完成品は右クリック・Ctrl＋左クリックで回収':'右クリック・Ctrl＋左クリックで回収　／　強化元は手持ちと作業台から使用') :packTab==='tune'?'部位を選んで交換　／　銃にドラッグで装着　／　装着済みの部位を右クリックで取り外し':packTab==='make'&&AV.recipes[recipe]?.vehicle?'ベルトに登録 → '+key('fire')+' 設置　'+key('use')+' 乗降　'+key('reload')+' 荷台':packTab==='make'&&AV.machines.includes(AV.recipes[recipe]?.id)?'設備をベルトに登録 → 左クリックで設置 → '+key('use')+' で使用':packTab==='make'?'✓ は製作可能。マスを選ぶと材料を表示。所持品の装備を選ぶと修理・持ち替えができます。':packTab==='skills'?'技能の効果は習得直後から有効です。':externalZone()?'右クリック または Ctrl＋左クリック でクイック移動　／　枠外にドラッグで床に落とす（Ctrlで半分）':'右クリックで装備・登録　／　左の装備欄へドラッグで交換　／　枠外にドラッグで床に落とす（Ctrlで半分）'
+let help=current40()?(current40().id==='mill58'?'右クリック または Ctrl＋左クリック　／　リュックから投入・完成品を回収':current40().id==='camp50'?'木材1で1回調理　／　右クリック・Ctrl＋左クリックで回収':current40().id==='forge'?'右クリック・Ctrl＋左クリックで燃料の投入／取り出し・完成品の回収':'右クリック・Ctrl＋左クリックで回収　／　強化元は手持ちと作業台から使用') :packTab==='tune'?'部位を選んで交換　／　銃にドラッグで装着　／　装着済みの部位を右クリックで取り外し':packTab==='make'&&AV.recipes[recipe]?.vehicle?'ベルトに登録 → '+key('fire')+' 設置　'+key('use')+' 乗降　'+key('reload')+' 荷台':packTab==='make'&&AV.machines.includes(AV.recipes[recipe]?.id)?'設備をベルトに登録 → 左クリックで設置 → '+key('use')+' で使用':packTab==='make'?'✓ は製作可能。マスを選ぶと材料を表示。所持品の装備を選ぶと修理・持ち替えができます。':packTab==='skills'?'技能の効果は習得直後から有効です。':externalZone()?'右クリック または Ctrl＋左クリック でクイック移動　／　枠外にドラッグで床に落とす（Ctrlで半分）':'右クリックで装備・登録　／　左の装備欄へドラッグで交換　／　枠外にドラッグで床に落とす（Ctrlで半分）'
 $('hint').textContent=me.hp<=0?'死亡まで '+Math.ceil(me.down)+' 秒':performance.now()<until&&!info.startsWith('マウス固定なし')?info:help
 }
 
@@ -8708,7 +8708,7 @@ function quickMill60(a){
 }
 function quickRight(e){
  if(current40()){
-  const b=e.target.closest('[data-take40]')
+  const b=e.target.closest('[data-take40],.fire40 [data-feed],#fuel40')
   if(b){
    e.preventDefault();endDrag();priorTap=null
    if(!b.disabled&&me.hp>0)return stationClick40(b,b.dataset,e)
