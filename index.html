@@ -617,7 +617,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">操作・音量設定</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.47 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.48 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -1933,7 +1933,7 @@ function repairBill(p,k,index=-1){
  if(!equipment.includes(k)||!grade(p,k))return null
  let item=index===-1?p.gear[k]:p.gear[k].extra?.[index];if(!item)return null
  let {tier,hp}=item,max=lifeMax(k,tier)
- let mat=armorKeys.includes(k)?armorMat[tier]:tier>=3?'steel':tier===2?'metal':k==='club'?'wood':'stone'
+ let mat=armorKeys.includes(k)?armorMat[tier]:tier>=3?'steel':tier===2?'metal':k==='club'||k==='staff48'?'wood':'stone'
  return {mat,qty:Math.ceil((max-hp)*3/max),hp,max}
 }
 function mend(p,k,index=-1){
@@ -2712,6 +2712,15 @@ return list.slice(0,5).filter(a=>a&&Number.isInteger(a.i)&&recipes[a.i]&&Number.
 const legacy=['helmet','gloves','boots']
 const cargo=[...fieldItems,'oldhelmet','oldgloves','oldboots','leather','chest','parts','engine','tire','gas','bike','moto','ore','forge','bench','steel','stone',...builds,'wood','metal','cloth','herb','stock','tin','drink','med','band','cure','meal','wall','low','gate','trap','kit']
 // Inventory layouts preserve split stacks. Resource totals remain compatible with older saves.
+const extra48=[["staff48","樫の長棒",1,3.55,6,490,2.1,[5],"遠くから押し返す。"],["mallet48","石槌",1,2.48,14,840,5.1,[3,0,1,0,0,5],"一撃で0.4秒ひるませる。"],["cleaver48","肉切り包丁",2,2.28,5,342,2.9,[1,4,1],"体力が半分以下の敵に威力1.6倍。"],["pry48","バール",2,2.83,8,460,3.4,[0,5,1],"木材に3倍の採掘威力。"],["rapier48","刺突剣",2,3.24,7,438,3.1,[1,8,1],"急所倍率 ×4。"],["bat48","釘バット",2,2.94,11,588,4.7,[5,5,1],"命中時に1.2秒減速。"],["mace48","鉄球メイス",3,2.68,16,765,7.1,[1,4,1,0,0,0,4],"大型感染者への威力1.8倍。"],["glaive48","薙刀",3,3.91,17,841,6.6,[5,4,2,0,0,0,5],"前方を広く薙ぎ、周囲にも70%の斬撃。"],["fork48","三叉槍",2,4.25,12,703,4.75,[5,7,1],"長い間合いで強く押し戻す。"],["great48","鋼鉄の大剣",3,3.48,24,1140,11.8,[2,6,2,0,0,0,9],"前方の周囲にも45%の斬撃。"]]
+specials.push(...extra48)
+for(let [id,name,tier,range,cost,ms,damage,bill,text] of extra48){
+ newArms.push(id);equipment.push(id)
+ stats[id]={name,range,cost,ms,power:{[tier]:damage},text}
+ labelsByGrade[id]=[];labelsByGrade[id][tier]=name
+ recipes.push({id,label:name,tool:id,tier,requires:0,category:'装備',station:tier>1?'bench':undefined,seconds:tier*1.7,cost:bill,desc:text+'　威力 '+damage+'　間合い '+range+' m　持久 '+cost+'　耐久 '+lifeMax(id,tier)})
+}
+
 const packKeys=[...fieldItems,...newArms,'oldhelmet','oldgloves','oldboots','leather','helmet','gloves','boots','chest','gun','club','pick','axe','shovel','stock','med','band','cure','tin','drink','meal','wood','metal','cloth','herb','wall','low','trap','gate','kit','vest','stone','steel','ore','forge','bench','parts','engine','tire','gas','bike','moto','wrench',...builds]
 const size={bag:Math.max(56,Math.ceil(packKeys.length/8)*8),depot:Math.max(30,Math.ceil(cargo.length/6)*6),box:18,trunk:24}
 const amount=(p,k)=>equipment.includes(k)?Number(owned(p,k)):k==='vest'?Number(p.vest>0):Number.isSafeInteger(p[k])&&p[k]>0?p[k]:0
@@ -3305,7 +3314,7 @@ let day=raid?Math.max(1,w.wave):clock(w).day,roll=Math.random()
 let kind=raid&&day%7===0&&roll<.48?2:roll<(raid?.19:.08)?2:roll<(raid?.58:.34)?1:0
 if(!raid&&kind===0&&roll>.887)kind=3
 let hp=[6,5,13,5][kind]+(raid?2:0)+Math.min(5,Math.floor(day/3))
-w.mobs.push({i:++w.seq,x,z,raid,kind,hp,y,vy:0,cd:0,slow:0,angle:0});return true
+w.mobs.push({i:++w.seq,x,z,raid,kind,hp,max:hp,y,vy:0,cd:0,slow:0,angle:0});return true
 }
 
 function desired(p){return {x:-Math.sin(p.yaw),z:-Math.cos(p.yaw)}}
@@ -3414,7 +3423,7 @@ function blockPower(tool,hit,p){
  if(tool==='wrench'&&[12,19,22].includes(hit.t))return 3
  if(hit.t===20)return 0
  let type=hit.t===24?(hit.label==='補強ゲート'||hit.label==='スパイク'?'pick':'axe'):affinity(hit.t)
- return (type===tool||type==='axe'&&tool==='breaker'?3:1)*(tool==='hands'?.5:p?1+.5*Math.max(0,grade(p,tool)-1):1)
+ return (type===tool||type==='axe'&&(tool==='breaker'||tool==='pry48')?3:1)*(tool==='hands'?.5:p?1+.5*Math.max(0,grade(p,tool)-1):1)
 }
 function impact(w,g,kind,dx=0,dz=0,head=false){
  let s=state(w)
@@ -3485,16 +3494,20 @@ function attack(w,p,k){
  }
  if(melee)wear(p,k)
  if(k==='smg'&&grade(p,k)===4)g.slow=Math.max(g.slow||0,.65)
+ if(k==='mallet48')g.stun=Math.max(g.stun||0,w.t+.4)
+ if(k==='bat48')g.slow=Math.max(g.slow||0,1.2)
  if(k==='hook')g.slow=Math.max(g.slow||0,2)
  if(k==='shockRod')g.stun=Math.max(g.stun||0,w.t+1.2)
- if(k==='sabre'){
+ if(['sabre','glaive48','great48'].includes(k)){
   const f=desired(p)
-  for(let m of [...w.mobs])if(m!==g&&m.hp>0&&dist(m,p)<3.05&&Math.abs(p.y-m.y)<1.8&&(m.x-p.x)*f.x+(m.z-p.z)*f.z>dist(m,p)*.52&&sight(w,p,m,true))strikeEnemy(w,p,k,m,false,.6,.25)
+  for(let m of [...w.mobs])if(m!==g&&m.hp>0&&dist(m,p)<reach(k)&&Math.abs(p.y-m.y)<1.8&&(m.x-p.x)*f.x+(m.z-p.z)*f.z>dist(m,p)*(k==='glaive48'?.22:.52)&&sight(w,p,m,true))strikeEnemy(w,p,k,m,false,k==='great48'?.45:k==='glaive48'?.7:.6,.25)
  }
- strikeEnemy(w,p,k,g,head,head?(k==='shiv'?3.5:k==='carbine'&&grade(p,k)===4?4:2.5):1,k==='breaker'?1.85:melee?(k==='maul'?1.34:k==='shovel'?.55:k==='spear'?.68:.36):.12)
+ strikeEnemy(w,p,k,g,head,head?(k==='rapier48'?4:k==='shiv'?3.5:k==='carbine'&&grade(p,k)===4?4:2.5):1,k.endsWith('48')?({staff48:1.04,mallet48:0.82,cleaver48:0.21,pry48:0.61,rapier48:0.14,bat48:0.96,mace48:1.2,glaive48:0.6,fork48:1.22,great48:1.25})[k]:k==='breaker'?1.85:melee?(k==='maul'?1.34:k==='shovel'?.55:k==='spear'?.68:.36):.12)
 }
 function strikeEnemy(w,p,k,g,head,factor,push){
  let damage=weaponDamage(k,grade(p,k))*(1+(firearm(k)?(head?.1*perkCount(p,9)+(p.gear[k]?.mods?.[4]===2?.15:0):0):.06*perkCount(p,7)))
+ if(k==='mace48'&&g.kind===2)damage*=1.8
+ if(k==='cleaver48'&&g.hp<=(g.max||([6,5,13,5][g.kind]+(g.raid?2:0)+Math.min(5,Math.floor(clock(w).day/3))))*.5)damage*=1.6
  p.hit++;p.critical=head?1:0
  let v=desired(p)
  hurtMob(w,g,damage*factor*(1+p.power*.12),v.x,v.z,head,push)
@@ -3747,7 +3760,7 @@ const prices47={drink:8,tin:10,meal:22,band:9,med:28,cure:48,stock:3,frag:40,fla
 const day47=w=>Math.floor((w.t+270)/720)
 function offers47(w){
  const d=day47(w),pick=a=>a[d%a.length]
- return [['drink',12],['tin',10],['band',8],['med',5],['cure',2],['stock',80],['frag',4],['flameJar',5],['gas',25],['parts',10],['metal',24],['steel',8],['leather',12],['tire',4],['engine',1],['axe',2,1],['pick',2,1],['wrench',2,2],['gun',1,2],[pick(['scatter','carbine','smg']),1,3],[pick(['helmet','vest','boots','gloves']),1,2],[pick(['spear','sabre','machete']),1,2],['attachment'+(d%5)+'v1',2],['attachment'+((d+3)%5)+'v2',1],[pick(['meal','herb','wire']),6]]
+ return [['drink',12],['tin',10],['band',8],['med',5],['cure',2],['stock',80],['frag',4],['flameJar',5],['gas',25],['parts',10],['metal',24],['steel',8],['leather',12],['tire',4],['engine',1],['axe',2,1],['pick',2,1],['wrench',2,2],['gun',1,2],[pick(['scatter','carbine','smg']),1,3],[pick(['helmet','vest','boots','gloves']),1,2],[...(()=>{let a=pick([...extra48,...specials.slice(1,4)]);return [a[0],1,a[2]]})()],['attachment'+(d%5)+'v1',2],['attachment'+((d+3)%5)+'v2',1],[pick(['meal','herb','wire']),6]]
 }
 function price47(k,t){
  if(equipment.includes(k))return (firearm(k)?115:armorKeys.includes(k)?35:25)*Math.min(t,5)
@@ -4508,7 +4521,58 @@ function selectBarrel(k,instance=me.gear?.[k]){
 }
 
 for(let [k] of AV.specials){
- let g=gripTool(k,({shiv:.24,hook:1.05,sabre:.29,shockRod:.56,breaker:.89})[k],k==='hook'?umber:0x282f36)
+ let g=gripTool(k,({staff48:1.22,mallet48:0.7,cleaver48:0.27,pry48:0.54,rapier48:0.26,bat48:0.56,mace48:0.73,glaive48:0.97,fork48:0.9,great48:0.34,shiv:.24,hook:1.05,sabre:.29,shockRod:.56,breaker:.89})[k],['hook','staff48','mallet48','bat48','fork48','glaive48'].includes(k)?umber:0x282f36)
+
+ const brass48=0xdfa943
+ if(k==='staff48'){
+  for(let y of [.23,.79,.95,1.05])tube(g,0,y,0,.028,.074,y>.9?brass48:0x493226).rotation.x=0
+  tube(g,0,.54,0,.024,.6,umber).rotation.x=0
+ }
+ if(k==='mallet48'){
+  bevel(g,0,.51,0,.145,.16,.275,.034,0x7b7970)
+  for(let z of [-.045,.045])b(g,0,.51,z,.154,.17,.026,0x583d2a)
+ }
+ if(k==='cleaver48'){
+  blade(g,[[-.026,.1],[-.145,.13],[-.164,.4],[-.135,.46],[.019,.46],[.015,.1]],oxide,.021)
+  blade(g,[[-.145,.13],[-.164,.4],[-.135,.46],[-.14,.39],[-.123,.13]],chrome,.026)
+ }
+ if(k==='pry48'){
+  blade(g,[[.019,.3],[.01,.54],[-.055,.592],[-.142,.569],[-.174,.49],[-.103,.54],[-.048,.545],[-.025,.52],[-.018,.3]],0xb3422a,.034)
+  blade(g,[[-.142,.569],[-.174,.49],[-.103,.54]],chrome,.037)
+ }
+ if(k==='rapier48'){
+  blade(g,[[-.021,.1],[0,.94],[.021,.1]],chrome,.018)
+  b(g,0,.112,0,.04,.023,.28,brass48)
+  for(let j=0;j<13;j++){let a=j*Math.PI/12;b(g,0,Math.cos(a)*.12,.104*Math.sin(a),.024,.034,.028,brass48)}
+ }
+ if(k==='bat48'){
+  tube(g,0,.46,0,.052,.56,0x9e542d,.022).rotation.x=0
+  for(let y of [.42,.55,.68]){
+   tube(g,0,y,0,.054,.041,graphite).rotation.x=0
+   for(let a of [-1,1])b(g,0,y,.071*a,.016,.017,.084,chrome)
+  }
+ }
+ if(k==='mace48'){
+  part(new T.SphereGeometry(.113,10,8),graphite,g,0,.56,0)
+  for(let i=0;i<8;i++){let a=i*Math.PI/4;b(g,0,.56+.114*Math.cos(a),.114*Math.sin(a),.04,.095,.043,chrome).rotation.x=a}
+  tube(g,0,.398,0,.038,.06,brass48).rotation.x=0
+ }
+ if(k==='glaive48'){
+  blade(g,[[-.024,.74],[-.065,.97],[-.207,1.25],[-.062,1.15],[.026,.97],[.017,.74]],chrome,.023)
+  blade(g,[[0,.76],[-.026,.99],[-.159,1.193],[-.058,1.124],[.012,.97]],graphite,.029)
+  b(g,0,.767,0,.073,.06,.135,brass48)
+ }
+ if(k==='fork48'){
+  b(g,0,.74,0,.05,.055,.28,oxide)
+  for(let z of [-.12,0,.12])blade(g,[[z-.017,.74],[z,z?1.07:1.17],[z+.017,.74]],chrome,.025)
+ }
+ if(k==='great48'){
+  b(g,0,.18,0,.055,.045,.39,brass48)
+  blade(g,[[-.071,.19],[-.065,.92],[0,1.1],[.065,.92],[.071,.19]],chrome,.034)
+  blade(g,[[-.044,.19],[0,1.02],[.044,.19]],graphite,.04)
+ }
+
+
  if(k==='shiv')blade(g,[[-.036,.09],[-.027,.24],[0,.34],[.041,.132]],0xaba18e,.024)
  if(k==='hook')blade(g,[[-.03,.86],[-.075,1.17],[-.16,1.04],[-.091,1.25],[.032,1.27],[.025,.88]],chrome,.029)
  if(k==='sabre'){
@@ -4571,11 +4635,11 @@ function poseWeapon(k,t){
   wrist.rotation.set(.19-.46*jab,-.31,-.52,'YXZ')
  }else{
  let back=ease(.0,.34,t)*(1-ease(.4,.56,t)),cross=ease(.51,.69,t)*(1-ease(.76,1,t))
- let style=k==='machete'||k==='sabre'?1.47:k==='maul'?.48:k==='club'?1:k==='shovel'?.66:k==='pick'?.25:0
+ let style=k==='machete'||['sabre','glaive48','great48','cleaver48'].includes(k)?1.47:k==='maul'?.48:k==='club'?1:k==='shovel'?.66:k==='pick'?.25:0
  wrist.position.set(v(1)+.02*bladeHit+.034*style*back-.05*style*cross,v(2)+.014*bladeHit+.006*Math.sin(bob)-.055*style*back+.092*style*cross,v(3))
- wrist.rotation.set(v(4)+.105*bladeHit,v(5)-style*.43*back,v(6)-.32*style*back+.29*style*cross,'YXZ')
+ wrist.rotation.set(v(4)+.105*bladeHit-(['glaive48','staff48','great48'].includes(k)?.48*(1-back)*(1-cross):0),v(5)-style*.43*back,v(6)-.32*style*back+.29*style*cross,'YXZ')
  }
- if(k==='spear'||k==='hook'||k==='shiv'){
+ if(k==='spear'||['hook','shiv','fork48','rapier48'].includes(k)){
  let drive=ease(.38,.56,t)*(1-ease(.62,.97,t)),pull=ease(0,.36,t)*(1-ease(.38,.55,t))
  wrist.position.set(.185+.09*pull-.16*drive,-.24+.07*pull+.12*drive,-.485+.19*pull-.34*drive)
  wrist.rotation.set(-1.365-.08*drive,.114-.095*drive,-.06,'YXZ')
@@ -4907,7 +4971,7 @@ function poseHero(g,a,t,d,ride){
   m.paint=tier
  }
 }
- let fx=a.handFx||0,k=ride?null:fx<5?AV.guns[fx-1]:AV.meleeWeapons[Math.floor((fx-5)/17)],phase=fx<5?0:((fx-5)%17)/16
+ let fx=a.handFx||0,k=ride?null:fx<5?AV.guns[fx-1]:AV.meleeWeapons[Math.floor((fx-5)/10)],phase=fx<5?0:((fx-5)%10)/9
  for(let n in g.tools)g.tools[n].visible=n===k
  let swing=k&&!AV.firearm(k)?Math.sin(phase*Math.PI):0
  g.step=(g.step||0)+d*(ride?Math.min(9,Math.abs(a.speed||0)*2):a.running?12:8)
@@ -5711,7 +5775,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley47-'+c.toLowerCase()
+const inviteID=c=>'ashvalley48-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -6092,7 +6156,7 @@ function readInput(s,q,reliable){
    return
   }
   if(!p.online)AV.join(world,p.id,p.name)
-  p.yaw=a;p.pitch=b;s.k={};s.k.aimGun=AV.guns[q.fx-1];p.handFx=Number.isInteger(q.fx)&&q.fx>=0&&q.fx<256?q.fx:0
+  p.yaw=a;p.pitch=b;s.k={};s.k.aimGun=AV.guns[q.fx-1];p.handFx=Number.isInteger(q.fx)&&q.fx>=0&&q.fx<245?q.fx:0
   for(let k of ['forward','back','left','right','run','ads','jump','leanL','leanR'])s.k[k]=q.keys?.[k]===true
  }
  if(reliable&&q.active&&p.online&&Array.isArray(q.actions)&&q.actions.length){
@@ -6280,7 +6344,7 @@ function swingByte(){
  let i=AV.meleeWeapons.indexOf(strike?.k||held())
  if(!playing||me.vehicle)return 0
  if(i<0)return AV.guns.indexOf(held())+1
- return 5+i*17+(strike?Math.round(AV.clamp((performance.now()-strike.start)/strike.length,0,1)*16):16)
+ return 5+i*10+(strike?Math.round(AV.clamp((performance.now()-strike.start)/strike.length,0,1)*9):9)
 }
 function controls(){return {...keys,aimGun:armed()?held():null,ads:!!keys.ads&&armed()}}
 function sync(force=false){
@@ -6886,6 +6950,16 @@ const silhouettes={
 }
 for(let k of AV.newArms){let a=AV.stats[k];goods[k]=[a.name,a.text+(a.size?' 共通弾薬を使用。':'')]}
 Object.assign(silhouettes,{
+staff48:'M4 54L54 4L60 10L10 60Z M40 10L54 24L58 20L44 6Z',
+mallet48:'M6 52L37 21L44 28L13 59Z M18 14L33 3L59 28L46 43Z',
+cleaver48:'M4 54L24 34L30 40L10 60Z M16 30L42 4L60 22L35 47Z',
+pry48:'M4 52L44 12Q60 0 61 20L53 31L53 18L10 59Z',
+rapier48:'M6 53L21 38L26 43L11 58Z M10 31L34 55L37 51L27 40L61 3L23 35L14 28Z',
+bat48:'M4 54L30 28L49 4L60 15L36 34L10 60Z M23 14L51 42L53 38L27 12Z M35 5L60 30L62 26L39 3Z',
+mace48:'M5 53L33 25L40 32L12 60Z M27 6L38 11L48 1L51 13L63 17L54 26L58 38L44 35L34 43L29 30L17 26L26 17Z',
+glaive48:'M4 54L36 22L42 28L10 60Z M28 20Q45 17 59 2Q55 26 38 32Z',
+fork48:'M5 54L32 27L38 33L11 60Z M20 22L41 1L27 22L33 28L59 3L38 33L44 39L63 23L44 46Z',
+great48:'M3 55L18 40L24 46L9 61Z M7 33L31 57L37 52L30 44L56 20L61 3L44 8L19 34L12 28Z',
  shiv:'M4 54L25 33L31 39L10 60Z M19 32L32 45L36 41L32 37L57 6L30 22Z',
  hook:'M5 55L44 16L48 20L9 60Z M30 15L55 4L59 30L47 18L36 29Z',
  sabre:'M5 54L21 38L26 43L10 60Z M14 36L28 50L33 45L28 40Q55 18 56 3Q45 16 21 34Z',
