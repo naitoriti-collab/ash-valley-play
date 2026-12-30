@@ -611,7 +611,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">操作・音量設定</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.51 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.52 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -3237,7 +3237,7 @@ function migrate51(w,p){
  delete w.depot
  if(total)tell(p,'旧倉庫の物資をリュックへ移しました　× '+total)
 }
-function upgrade(w,p){if(!Number.isSafeInteger(p.cash47))p.cash47=100;init46(w,hub45(w));
+function upgrade(w,p){market52(w);if(!Number.isSafeInteger(p.cash47))p.cash47=100;init46(w,hub45(w));
 if(p.id==='solo'&&!w.given45){if(!hub45(w))p.hub=1;w.given45=true;w.core=hub45(w)?.hp||0}
 if(!w.settled34&&!w.keep34){w.keep34=keepSites(w);terrainState.delete(w)}
 convertSpikes(w)
@@ -3930,7 +3930,19 @@ const prices47={venison50:12,spud50:5,corn50:6,honey50:15,beans50:7,juice50:12,j
 const day47=w=>Math.floor((w.t+270)/720)
 function offers47(w){
  const d=day47(w),pick=a=>a[d%a.length]
- return [['drink',12],['tin',10],['band',8],['med',5],['cure',2],['stock',80],['frag',4],['flameJar',5],['gas',25],['parts',10],['metal',24],['steel',8],['leather',12],['tire',4],['engine',1],['axe',2,1],['pick',2,1],['wrench',2,2],['gun',1,2],[pick(['scatter','carbine','smg']),1,3],[pick(['helmet','vest','boots','gloves']),1,2],[...(()=>{let a=pick([...extra48,...specials.slice(1,4)]);return [a[0],1,a[2]]})()],['attachment'+(d%5)+'v1',2],['attachment'+((d+3)%5)+'v2',1],[pick(['meal','herb','wire','spud50','corn50','beans50','soda50','juice50','honey50','jerky50']),6]]
+ return [['drink',3],['tin',3],['band',3],['stock',12],['cloth',4],
+  [pick(['spud50','corn50','beans50','juice50','soda50','jerky50']),2],
+  [pick(['herb','leather','coal']),3],pick([['parts',1],['gas',4],['metal',2]]),
+  pick([['med',1],['honey50',1],['cure',1],['fruit50',2]]),
+  pick([['axe',1,1],['club',1,1],['shovel',1,1],['pick',1,1],['staff48',1,1]])]
+}
+function market52(w){
+ const m=w.market47
+ if(m?.day!==day47(w)||m.v===52)return
+ const old=['drink','tin','band','med','cure','stock','frag','flameJar','gas','parts','metal','steel','leather','tire','engine','axe','pick','wrench','gun',null,null,null,null,null,['meal','herb','wire','spud50','corn50','beans50','soda50','juice50','honey50','jerky50'][m.day%10]]
+ const sold={}
+ offers47(w).forEach(([k,n],i)=>{const j=old.indexOf(k);if(j>=0&&m.sold[j])sold[i]=Math.min(n,m.sold[j])})
+ w.market47={day:m.day,v:52,sold}
 }
 function price47(k,t){
  if(equipment.includes(k))return (firearm(k)?115:armorKeys.includes(k)?35:25)*Math.min(t,5)
@@ -3946,7 +3958,7 @@ function quote47(p,c){
  }
  return v?Math.max(1,Math.floor(v*.4)):0
 }
-function left47(w,i){return offers47(w)[i][1]-(w.market47?.day===day47(w)?w.market47.sold[i]||0:0)}
+function left47(w,i){market52(w);return offers47(w)[i][1]-(w.market47?.day===day47(w)?w.market47.sold[i]||0:0)}
 function trade47(w,p,i,q){
  if(!q||!Number.isSafeInteger(i)||i<0||!Number.isSafeInteger(q.n)||q.n<1||q.n>9999||!(distance41(p,trader47)<=3.5)||q.day!==day47(w))return tell(p,'距離と品ぞろえを確認してください')
  const a=reconcile(p,'bag'),n=q.n
@@ -3959,7 +3971,7 @@ function trade47(w,p,i,q){
    for(let j=0;j<n;j++)finishGear(p,{tool:k,tier})
   }else p[k]=(p[k]||0)+n
   p.cash47-=total
-  if(w.market47?.day!==q.day)w.market47={day:q.day,sold:{}}
+  if(w.market47?.day!==q.day)w.market47={day:q.day,v:52,sold:{}}
   w.market47.sold[i]=(w.market47.sold[i]||0)+n
  }else if(q.buy===false){
   const c=a[i],v=quote47(p,c)
@@ -6088,7 +6100,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley51-'+c.toLowerCase()
+const inviteID=c=>'ashvalley52-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -7125,6 +7137,7 @@ function refresh46(){
 
 let pick47,stamp47='',next47=0
 function shop47(){
+ if($('shops47')?.querySelector('button:active'))return
  const body=$('content'),p=me,w=world,bag=p.cells||[],list=AV.offers47(w),day=AV.day47(w),money=p.cash47||0
  const stamp=JSON.stringify([bag,w.market47,day,money,pick47,p.hp>0,p.gear])
  if(stamp===stamp47)return
@@ -7145,7 +7158,7 @@ function shop47(){
  #shops47{display:grid;grid-template-columns:1fr 1fr;gap:18px}
  #shops47 header,#deal47{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
  #shops47 header{font-size:15px;font-weight:bold;margin:0 0 9px}
- #shops47 section{min-width:0;--coin:#ffc469}#shops47 section+section{--coin:#78e6c5}
+ #shops47 section{min-width:0;--coin:#78e6c5}#shops47 section+section{--coin:#ffc469}
  #shops47 header,#shops47 strong{color:var(--coin)}
  #shops47 article{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:clamp(59px,10vh,87px);gap:4px;height:calc(clamp(59px,10vh,87px)*5 + 16px);overflow:auto;scrollbar-width:thin}
  #shops47 article>*{display:flex;position:relative;flex-direction:column;justify-content:center;align-items:center;background:#192a2e;border:1px solid #34474a;padding:1px;margin:0;min-width:0;font-size:12px;font-weight:normal;color:#edf3ef;line-height:1.17;border-radius:4px}
@@ -7155,14 +7168,30 @@ function shop47(){
  #shops47 small{position:absolute;right:3px;top:2px;background:#0c191cef;color:white;padding:1px 3px;font:11px monospace}
  #shops47 span{max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:2px 0}
  #shops47 .lootIcon{width:clamp(24px,4.4vh,42px);height:clamp(24px,4.4vh,42px)}
- #deal47{margin-top:12px;border-top:1px solid #435051;padding:12px 0 4px;font-size:14px}
- #deal47 button{padding:8px 11px;font-size:14px}#deal47 button:disabled{opacity:.46}
- #deal47 b{font-size:16px;color:${buy?'#ffc469':'#78e6c5'}}
- </style><div id="shops47"><section><header>商品を買う <span>在庫数 ／ 単価</span></header><article id="stock47">${list.map((v,j)=>tile(v,j,true)).join('')}</article></section>
- <section><header>手持ちを売る <span>所持金　₵ ${money}</span></header><article id="sale47">${slots.join('')+'<div></div>'.repeat(Math.max(0,25-slots.length))}</article></section></div>
- <div id="deal47"><div><b>${name}</b><br>${price?'単価 ₵ '+price+'　× '+n:tier?'破損・装填済み・改造済みは買取不可':'買取対象外'}</div>
- <div><button data-n="-1">−</button>　${n}　<button data-n="1">＋</button> <button data-n="10">＋10</button> <button data-n="max">最大</button></div>
- <div>合計　<b>₵ ${total}</b><br>取引後　₵ ${after}</div><button id="trade47" style="background:${buy?'#ffc469':'#78e6c5'};color:#102022" ${!price||max<1||p.hp<=0?'disabled':''}>${!qty?'売切':buy&&!max?'残高不足':buy?'購入する':'売却する'}</button></div>`
+ #shops47{--row52:clamp(59px,10vh,87px);user-select:none}
+ #shops47 header{height:26px;flex-wrap:nowrap}
+ #shops47 #stock47{height:calc(2 * var(--row52) + 4px)}
+ #shops47 button,#deal47 button{transition:background-color .12s,border-color .12s;transform:none!important;touch-action:manipulation}
+ #shops47 button:active{background:#4a5a5e;box-shadow:inset 0 0 0 2px var(--coin)}
+ #shops47 button *{pointer-events:none;-webkit-user-drag:none}
+ #shops47 #deal47{margin-top:12px;height:calc(3 * var(--row52));box-sizing:border-box;border:1px solid #3b504f;border-radius:5px;padding:clamp(7px,1.6vh,16px);background:#101c1f;display:grid;grid-template-rows:1fr 1fr 1fr;grid-template-columns:minmax(0,1fr);gap:6px;font-size:14px;--price52:${buy?'#ffc469':'#78e6c5'}}
+ #deal47>div{display:flex;align-items:center;gap:8px;justify-content:space-between;min-width:0}
+ #deal47 button{padding:7px 10px;font-size:14px}
+ #deal47 button:disabled{opacity:.46}
+ #deal47 b{font-size:16px;color:var(--price52)}
+ #deal47 #trade47{background:var(--price52);color:#102022;min-width:31%;font-weight:bold}
+ #deal47 .name52{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #deal47 .qty52{background:#192b2e;padding:4px 7px;border-radius:4px}
+ #deal47 .qty52 b{min-width:44px;text-align:center}
+ #deal47 .qty52 button{min-width:38px}
+ #deal47 .total52{line-height:1.55}
+ @media(max-width:840px){#deal47>div{gap:3px}#deal47 button{padding:5px}#deal47 .qty52 button{min-width:28px}#shops47 #deal47{font-size:12px;padding:5px}#shops47{gap:8px}}
+ </style><div id="shops47">
+ <section><header>手持ちを売る <span>所持金　₵ ${money}</span></header><article id="sale47">${slots.join('')+'<div></div>'.repeat(Math.max(0,25-slots.length))}</article></section>
+ <section><header>商品を買う <span>本日の商品　／　${list.length} 種</span></header><article id="stock47">${list.map((v,j)=>tile(v,j,true)).join('')}</article>
+ <div id="deal47"><div>${c?icon(k,tier):''}<b class="name52">${name}</b><span>${price?'単価 ₵ '+price:tier?'破損・装填済み・改造済みは買取不可':'買取対象外'}</span></div>
+ <div class="qty52">数量<button data-n="-1" ${n<=1?'disabled':''}>−</button><b>${n}</b><button data-n="1" ${n>=max?'disabled':''}>＋</button><button data-n="10" ${n>=max?'disabled':''}>＋10</button><button data-n="max" ${n>=max?'disabled':''}>最大</button></div>
+ <div class="total52"><div>合計　<b>₵ ${total}</b><br>取引後　₵ ${after}</div><button id="trade47" ${!price||max<1||p.hp<=0?'disabled':''}>${!qty?'売切':buy&&!max?'残高不足':buy?'購入する':'売却する'}</button></div></div></section></div>`
  $('sale47').scrollTop=scroll;$('stock47').scrollTop=stockScroll
  body.onclick=e=>{
   const b=e.target.closest('button');if(!b)return
