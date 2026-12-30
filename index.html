@@ -468,7 +468,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">操作・音量設定</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.35 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.36 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -1003,7 +1003,7 @@ function edit(w,i,t,network=false){
  a.data[off]=t
  if(!network)s.log.push([i,t])
  for(let dx of [-1,0,1])for(let dz of [-1,0,1])s.dirty.add(chunkOf(x+dx,z+dz))
- s.revision=(s.revision||0)+1;s.wear.delete(i);if(!(old>=26&&t>=26))s.effects.push({x,y,z,t:old||t,broken:!t});if(s.effects.length>25)s.effects.shift()
+ s.revision=(s.revision||0)+1;if(s.wear.delete(i))s.damageRev=(s.damageRev||0)+1;if(!(old>=26&&t>=26))s.effects.push({x,y,z,t:old||t,broken:!t});if(s.effects.length>25)s.effects.shift()
  return true
 }
 
@@ -1190,7 +1190,7 @@ if(a.t===26||a.t===27){
  if(n&&damageDoor(w,a.x,a.y-a.t%2,a.z,n))p.wood+=2
  return
 }
-if(p.chips<strength[a.t])return
+if(a.t<23?!chip(w,i,power/strength[a.t]):p.chips<strength[a.t])return
 p.chips=0
 if(a.t===23){
 let box=-1-i
@@ -1258,6 +1258,24 @@ for(let o of w.parts)if(solid(o)&&touches(o,p.x,p.z)&&y>=(o.y||0)+o.h-.001)resul
 if(touches(core,p.x,p.z)&&y>=core.h-.001)result=Math.max(core.h,result)
 return result
 }
+function chip(w,i,amount){
+ const s=state(w),m=s.wear,f=(m.get(i)||0)+amount
+ if(f>=1-1e-8)return true
+ if(!(f>0))return false
+ if(m.size>=4096&&!m.has(i))m.delete(m.keys().next().value)
+ m.set(i,f);s.damageRev=(s.damageRev||0)+1
+ return false
+}
+function restoreWear(w,list){
+ if(!Array.isArray(list)||list.length>4096)return
+ const s=state(w)
+ s.wear.clear()
+ for(let pair of list)if(Array.isArray(pair)){
+  let [i,f]=pair
+  if(Number.isSafeInteger(i)&&validKey(i)&&Number.isFinite(f)&&f>0&&f<1)s.wear.set(i,f)
+ }
+ s.damageRev=(s.damageRev||0)+1
+}
 function zombieChip(w,h){
 if(!h.t||h.t===20)return
 let memo=state(w);memo.strikes??=new Map()
@@ -1268,9 +1286,8 @@ if(memo.strikes.size>400)for(let [k,v] of memo.strikes)if(v<=w.t)memo.strikes.de
 if(h.t===26||h.t===27){
  damageDoor(w,Math.floor(h.x),h.y-h.t%2,Math.floor(h.z),1);return
 }
-let m=state(w).wear,n=(m.get(h.i)||0)+1
-if(n>=(h.t===9?2:h.t===16?32:h.t===15?21:h.t===14?12:Math.max(6,strength[h.t]*2)))edit(w,h.i,0)
-else m.set(h.i,n)
+let limit=h.t===9?2:h.t===16?32:h.t===15?21:h.t===14?12:Math.max(6,strength[h.t]*2)
+if(chip(w,h.i,1/limit))edit(w,h.i,0)
 }
 
 function fresh(){
@@ -2651,7 +2668,7 @@ if(h&&dist(g,{x,z})<speed*.27){if(h.a<h.b)move(w,g,0,(g.z<h.z?-1:1)*speed);else 
 w.parts=w.parts.filter(a=>a.hp>0);w.mobs=w.mobs.filter(g=>g.hp>0)
 for(let p of ps)if(p.hp<=0&&!p.down){if(p.vehicle)park(w,p);p.hp=0;p.down=6;p.reload=0}
 }
-return {streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,restoreDepot,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,core,plan,target,dist,clamp,spawn,block}
+return {restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,restoreDepot,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,core,plan,target,dist,clamp,spawn,block}
 })()
 
 const $=id=>document.getElementById(id),T=THREE
@@ -2784,6 +2801,66 @@ const leafShapes=[27,26].map(tile=>{
  return geo
 })
 const plankMaterial=new T.MeshLambertMaterial({map:blocksTex})
+// The same seeded fracture grows outward at each damage level.
+const scars=Array.from({length:5},(_,stage)=>{
+ const c=document.createElement('canvas');c.width=c.height=128
+ const ctx=c.getContext('2d')
+ let seed=136
+ function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+ function fissure(x,y,a,count,depth){
+  const path=new Path2D();path.moveTo(x,y)
+  for(let j=0;j<count;j++){
+   const angle=a+(rand()-.5)*1.15,len=5+rand()*6
+   x+=Math.cos(angle)*len;y+=Math.sin(angle)*len
+   path.lineTo(x,y)
+   if(depth&&j%3===1){let next=seed;fissure(x,y,a+(rand()<.5?1:-1)*(.5+rand()),2+stage,0);seed=next}
+  }
+  ctx.lineWidth=(depth?2.1:1)+stage*.31
+  ctx.save();ctx.translate(1,1.35);ctx.strokeStyle='#fff1c68a';ctx.stroke(path);ctx.restore()
+  ctx.strokeStyle=depth?'#130e0bea':'#160e0bc9';ctx.stroke(path)
+ }
+ // Independent seeds keep old branches in place.
+ for(let i=0;i<3+stage;i++){
+  seed=231+i*3891;fissure(59,66,[.7,3.2,5,2,4.1,6,1.4][i],3+stage*2,1)
+ }
+ const texture=new T.CanvasTexture(c)
+ return new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,toneMapped:false})
+})
+const scarMaterial=f=>scars[Math.min(4,Math.floor(f*5))]
+function skinDamage(g,f,door=false){
+ const level=f>0?scarMaterial(f):null
+ if(g.damageLevel===level)return
+ g.damageLevel=level
+ if(!level&&!g.skins)return
+ if(!g.skins){
+  g.skins=[]
+  for(let o of g.children){
+   if(!o.isMesh||!(door?leafShapes.includes(o.geometry):o.geometry===cube&&Math.max(o.scale.x,o.scale.z)>.45))continue
+   const layer=new T.Mesh(cube,level);layer.renderOrder=3;o.add(layer);g.skins.push(layer)
+  }
+ }
+ for(let layer of g.skins){layer.visible=!!level;if(level)layer.material=level}
+}
+const marks=new Map()
+function drawDamage(w,x,z){
+ const cache=AV.state(w)
+ if(marks.world===w&&marks.rev===cache.damageRev&&Math.abs(marks.x-x)<1&&Math.abs(marks.z-z)<1)return
+ marks.world=w;marks.rev=cache.damageRev;marks.x=x;marks.z=z
+ for(let [i,o] of marks)if(!cache.wear.has(i)||Math.hypot(o.position.x-x,o.position.z-z)>42){S.remove(o);marks.delete(i)}
+ for(let [i,f] of cache.wear){
+  let [a,b,c]=AV.xyz(i)
+  if(Math.hypot(a+.5-x,c+.5-z)>42)continue
+  let m=marks.get(i)
+  if(!m){
+   m=new T.Mesh(cube,scarMaterial(f));m.position.set(a+.5,b+.5,c+.5);m.renderOrder=3
+   let hash=Math.imul(a,7817)^Math.imul(b,3911)^Math.imul(c,7583)
+   m.rotation.set((hash&3)*Math.PI/2,((hash>>2)&3)*Math.PI/2,((hash>>4)&3)*Math.PI/2)
+   S.add(m);marks.set(i,m)
+  }
+  m.material=scarMaterial(f)
+ }
+}
+
 function makeDoor(parent){
  let pivot=group(parent)
  for(let j=0;j<2;j++){
@@ -2811,7 +2888,7 @@ function updateLeaves(mesh,list){
    pivot=makeDoor(mesh)
    pivot.fraction=opened?1:0;pivot.opened=opened
   }
-  pivot.armor.visible=t>=106
+  pivot.armor.visible=t>=106;skinDamage(pivot,(((t-26)>>3)-(t>=106?10:0))/(t>=106?18:10),true)
   pivot.position.set(x+(side?.094:.03),y,z+(side?.03:.094))
   pivot.side=side
   if(pivot.opened!==opened){
@@ -2949,7 +3026,7 @@ for(let i=0;i<pending.length;i++){
  if(i&&pending[i][0]>32*32&&performance.now()>deadline)break
  chunk(w,pending[i][1])
 }
-swingLeaves()
+swingLeaves();drawDamage(w,x,z)
 let target=opts.tool?.hit,at=opts.tool
 outline.visible=!!target;markerBlock.visible=!!target&&!at.dig&&Number.isFinite(at.x)
 if(markerBlock.visible)markerBlock.material.color.set(at.error?0xff5243:0x5fffc8)
@@ -4038,7 +4115,7 @@ let keep=new Set()
 for(let o of w.parts){
 let k=o.i+'_'+o.open+'_'+!!o.reinforced;keep.add(k)
 if(!parts.has(k))parts.set(k,piece(o))
-let pieceModel=parts.get(k)
+let pieceModel=parts.get(k);skinDamage(pieceModel,1-o.hp/o.max)
 pieceModel.visible=AV.dist(o,p)<65
 if(pieceModel.glow&&pieceModel.visible){
  let hot=lan?w.activeDevices?.includes(o.i):Object.values(w.players).some(q=>q.online&&q.jobs?.[0]?.device===o.i)
@@ -4238,7 +4315,7 @@ function saveGame(){
  if(wipePending||staleSave)return
  if(lan||(!started&&!links.size&&!savedAt))return
  let at=Date.now()
- if(saveKey(storeKey,{at,w:world})){savedAt=ownStamp=at;saveFailed=false}else saveFailed=true
+ if(saveKey(storeKey,{at,w:{...world,fractures:[...AV.state(world).wear]}})){savedAt=ownStamp=at;saveFailed=false}else saveFailed=true
 }
 $('worldSwap').onclick=()=>{
  if(room||remote||lan||links.size)return
@@ -4640,11 +4717,24 @@ function snapshot(s,force=false){
   })
   let meta={tones:Object.fromEntries(Object.values(world.players).map(a=>[a.id,AV.armorKeys.map(k=>AV.grade(a,k))])),outfits:Object.fromEntries(Object.values(world.players).map(a=>[a.id,AV.outfit(a)])),loot:(world.loot||[]).filter(a=>AV.dist(a,p)<45),fleet,activeDevices:Object.values(world.players).filter(q=>q.online&&q.jobs?.[0]?.device).map(q=>q.jobs[0].device),gear:p.gear,cells:AV.reconcile(p,'bag'),boxId,box:world.chests?.[boxId]||null,depot:world.depot,nextPulse:world.nextPulse,slot:s.slot,names,equip,jobs:p.jobs,message:p.message||'',at:savedAt,bad:saveFailed}
   let visibleParts=world.parts.map(o=>o.id==='chest'&&!AV.canLoad(world,p,o)?{...o,cells:undefined}:o)
+  let cache=AV.state(world),region=[p.x>>4,p.z>>4,cache.damageRev||0].join(':')
+  let delta=[]
+  if(s.damageRegion!==region){
+   s.knownDamage??=new Map()
+   const near=new Map([...cache.wear].filter(([i])=>{let [x,,z]=AV.xyz(i);return Math.abs(x-p.x)<64&&Math.abs(z-p.z)<64}))
+   for(let i of s.knownDamage.keys())if(!near.has(i))delta.push([i,0])
+   for(let [i,f] of near)if(s.knownDamage.get(i)!==f)delta.push([i,f])
+   if(!delta.length)s.damageRegion=region
+   else meta.fractures=delta.slice(0,256)
+  }
   let stamp=JSON.stringify(meta),scene=JSON.stringify([visibleParts,world.used])
   if(stamp!==s.stamp||scene!==s.scene){
    if(scene!==s.scene)Object.assign(meta,{parts:visibleParts,used:world.used})
    if(!s.stamp)meta.start=Array.from(new Uint8Array(encodeFrame(s)))
-   if(write(s,meta)){s.stamp=stamp;s.scene=scene}
+   if(write(s,meta)){
+    for(let [i,f] of meta.fractures||[])if(f)s.knownDamage.set(i,f);else s.knownDamage.delete(i)
+    if(delta.length<=256)s.damageRegion=region
+    s.stamp=stamp;s.scene=scene}
   }
  }
  if(!s.stamp)return
@@ -4668,6 +4758,15 @@ function receiveInfo(s,q){
   ownStarted=started;started=false;lan=online=s.live=true;s.slot=q.slot;id=idFor(s.slot);rot=false;latency=0
   world={players:{},parts:[],used:{},t:0,core:600,mobs:[],keep34:s.firstMap?.keep34,blocks:s.firstMap?.blocks||{}}
   s.firstMap=null
+ }
+ if(Array.isArray(q.fractures)&&q.fractures.length<=256){
+  const cache=AV.state(world)
+  for(let [i,f] of q.fractures){
+   if(!Number.isSafeInteger(i)||!AV.validKey(i)||!Number.isFinite(f)||f<0||f>=1)throw Error()
+   if(!f)cache.wear.delete(i)
+   else if(cache.wear.size<4096||cache.wear.has(i))cache.wear.set(i,f)
+  }
+  cache.damageRev=(cache.damageRev||0)+1
  }
  if(q.parts){
   if(!Array.isArray(q.parts)||q.parts.length>300)throw Error()
@@ -4793,7 +4892,7 @@ $('filePicker').onchange=async()=>{
  let safe=AV.fresh()
  for(let k of ['t','seq','core','raids','wave','next','assault']){if(!Number.isFinite(w[k]))throw Error();safe[k]=w[k]}
  AV.restoreFleet(safe,w.rides);safe.failed=!!w.failed;safe.mobs=w.mobs;safe.used=w.used;safe.parts=w.parts;safe.loot=AV.cleanLoot(w.loot);for(let a of safe.loot)safe.seq=Math.max(safe.seq,a.i)
- AV.restoreBlocks(safe,w.blocks);safe.settled34=!!w.settled34;safe.keep34=Array.isArray(w.keep34)?w.keep34.filter(Number.isSafeInteger).slice(0,5000):undefined;safe.settled33=!!w.settled33;safe.edition=w.edition===7?7:6;safe.depot=w.depot;safe.nextPulse=w.nextPulse;AV.restoreDepot(safe);AV.restoreChests(safe,w.chests)
+ AV.restoreBlocks(safe,w.blocks);AV.restoreWear(safe,w.fractures);safe.settled34=!!w.settled34;safe.keep34=Array.isArray(w.keep34)?w.keep34.filter(Number.isSafeInteger).slice(0,5000):undefined;safe.settled33=!!w.settled33;safe.edition=w.edition===7?7:6;safe.depot=w.depot;safe.nextPulse=w.nextPulse;AV.restoreDepot(safe);AV.restoreChests(safe,w.chests)
  for(let piece of safe.parts){
  let r=AV.recipes.filter(r=>r.max).find(r=>r.id===piece.id)
  if(!r||!['x','z','a','b','h','i','hp'].every(k=>Number.isFinite(piece[k])))throw Error()
@@ -5400,8 +5499,11 @@ function handHUD(p,preview,hint){
   action=cap('fire')+' 攻撃・採掘'
   if(v.g)hint=['感染者','俊足感染者','重装感染者'][v.g.kind]||'感染者'
   if(h){
-   let n=p.cut===h.i&&p.cutUntil>world.t?p.chips:0,max=AV.strength[h.t]
-   hint='<div class="blockTarget">'+(h.label||AV.types[h.t])+'　'+h.d.toFixed(1)+' m　'+(AV.blockPower(k,h)===3?'<span style="color:#9ff5df">威力 ×3</span>　':'')+(h.t===20?'破壊不可':n+' / '+max)+'<div><em style="width:'+Math.min(100,100*n/max)+'%"></em></div></div>'
+   let info=h.t===24?world.parts.find(o=>o.i===-h.i-1000):h.t>=26?AV.doorInfo(world,h.x,h.y-h.t%2,h.z):null
+   let f=info?1-info.hp/info.max:h.t<23?AV.state(world).wear.get(h.i)||0:0
+   let n=Math.ceil(100*(1-f)-1e-7),max=100
+   if(h.t===23||h.t===25)n=100*(1-(p.cut===h.i&&p.cutUntil>world.t?p.chips:0)/AV.strength[h.t])
+   hint='<div class="blockTarget">'+(h.label||AV.types[h.t])+'　'+h.d.toFixed(1)+' m　'+(AV.blockPower(k,h)===3?'<span style="color:#9ff5df">威力 ×3</span>　':'')+(h.t===20?'破壊不可':'耐久 '+Math.ceil(n)+'%')+'<div><em style="width:'+Math.min(100,100*n/max)+'%;background:'+(n<=25?'#ff7355':n<=60?'#ffc362':'#67ebc8')+'"></em></div></div>'
   }
  }else if(v||preview){
   let error=!p[k]?'在庫なし　'+cap('inventory')+' → クラフト'+' 製作':(v||preview).error
