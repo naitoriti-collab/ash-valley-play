@@ -617,7 +617,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">操作・音量設定</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.59 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.60 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -6476,7 +6476,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley59-'+c.toLowerCase()
+const inviteID=c=>'ashvalley60-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -8505,7 +8505,7 @@ if(document.querySelector('.output40'))document.querySelector('.output40').scrol
 }
 updateJobs40()
 if($('condition'))$('condition').innerHTML='体力 '+Math.ceil(p.hp)+'　満腹 '+Math.ceil(p.food)+'　水分 '+Math.ceil(p.water)+'<br>'+healthText(p)
-let help=current40()?(current40().id==='mill58'?'リュックから右の枠にドラッグ　／　左の素材をクリックで回収':current40().id==='camp50'?'木材1で1回調理　／　完成品をクリックで回収':current40().id==='forge'?'木材・石炭・ガソリンを燃料マスへドラッグ　／　燃料マスをクリックで未使用分を回収':'完成品をクリックで回収　／　強化元は手持ちと作業台の完成品から使用') :packTab==='tune'?'部位を選んで交換　／　銃にドラッグで装着　／　装着済みの部位を右クリックで取り外し':packTab==='make'&&AV.recipes[recipe]?.vehicle?'ベルトに登録 → '+key('fire')+' 設置　'+key('use')+' 乗降　'+key('reload')+' 荷台':packTab==='make'&&AV.machines.includes(AV.recipes[recipe]?.id)?'設備をベルトに登録 → 左クリックで設置 → '+key('use')+' で使用':packTab==='make'?'✓ は製作可能。マスを選ぶと材料を表示。所持品の装備を選ぶと修理・持ち替えができます。':packTab==='skills'?'技能の効果は習得直後から有効です。':externalZone()?'右クリック または Ctrl＋左クリック でクイック移動　／　枠外にドラッグで床に落とす（Ctrlで半分）':'右クリックで装備・登録　／　左の装備欄へドラッグで交換　／　枠外にドラッグで床に落とす（Ctrlで半分）'
+let help=current40()?(current40().id==='mill58'?'右クリック または Ctrl＋左クリック　／　リュックから投入・完成品を回収':current40().id==='camp50'?'木材1で1回調理　／　完成品をクリックで回収':current40().id==='forge'?'木材・石炭・ガソリンを燃料マスへドラッグ　／　燃料マスをクリックで未使用分を回収':'完成品をクリックで回収　／　強化元は手持ちと作業台の完成品から使用') :packTab==='tune'?'部位を選んで交換　／　銃にドラッグで装着　／　装着済みの部位を右クリックで取り外し':packTab==='make'&&AV.recipes[recipe]?.vehicle?'ベルトに登録 → '+key('fire')+' 設置　'+key('use')+' 乗降　'+key('reload')+' 荷台':packTab==='make'&&AV.machines.includes(AV.recipes[recipe]?.id)?'設備をベルトに登録 → 左クリックで設置 → '+key('use')+' で使用':packTab==='make'?'✓ は製作可能。マスを選ぶと材料を表示。所持品の装備を選ぶと修理・持ち替えができます。':packTab==='skills'?'技能の効果は習得直後から有効です。':externalZone()?'右クリック または Ctrl＋左クリック でクイック移動　／　枠外にドラッグで床に落とす（Ctrlで半分）':'右クリックで装備・登録　／　左の装備欄へドラッグで交換　／　枠外にドラッグで床に落とす（Ctrlで半分）'
 $('hint').textContent=me.hp<=0?'死亡まで '+Math.ceil(me.down)+' 秒':performance.now()<until&&!info.startsWith('マウス固定なし')?info:help
 }
 
@@ -8562,7 +8562,7 @@ function millPanel59(){
  return '<section class="inlineMake feed59"><h3>分解機　<small>予約 '+(o.jobs?.length||0)+' / 5</small></h3>'+
  (p?'<div class="ask59">'+icon(p.src[0],p.src[2])+'<strong>'+p.name+' → '+p.output+'</strong><p>この装備を分解しますか？'+(AV.firearm(p.src[0])?' 弾とパーツはリュックに戻ります。':'')+'</p><div><button id="no59">戻る</button> <button class="primary" id="yes59">分解を確定</button></div></div>':
  '<div id="feed59"><strong>↓</strong><b>ここにドラッグして投入</b><span>雑貨・装備・パーツなど</span></div>')+
- '<div class="guide59">'+(error59||'ドラッグでまとめて投入<br>Ctrl で半分 ・ Shift で1回分<br>装備は確認後に分解')+'</div><small>下の予約をクリックすると未処理分を返却</small></section>'
+ '<div class="guide59">'+(error59||'右クリック・Ctrl＋左クリックで投入／回収<br>ドラッグ時は Ctrl で半分・Shift で1回分<br>装備は確認後に分解')+'</div><small>下の予約をクリックすると未処理分を返却</small></section>'
 }
 function insert59(h){
  const p=preview59(h)
@@ -8702,10 +8702,23 @@ gridSend('drop',h,b,h.mode)
 },true)
 addEventListener('pointercancel',endDrag)
 addEventListener('blur',endDrag)
+function quickMill60(a){
+ if(pending59)return note('先に装備の分解を確定するか、戻るを押してください')
+ insert59({...a,uid59:AV.gearAt(me,a.c[0],a.c[4])?.uid})
+}
 function quickRight(e){
+ if(packTab==='mill59'){
+  const b=e.target.closest('[data-take40]')
+  if(b){
+   e.preventDefault();endDrag();priorTap=null
+   if(!b.disabled&&me.hp>0)return stationClick40(b,b.dataset,e)
+   return
+  }
+ }
  let a=addr(e.target)
  if(!a)return
  e.preventDefault();endDrag();priorTap=null
+ if(a.c&&packTab==='mill59'&&a.z==='bag')return quickMill60(a)
  if(a.c)quickShortcut(a)
 }
 function packClick(e){
@@ -8753,7 +8766,7 @@ if(d.category||b.id==='showEvery'||b.id==='readyOnly')$('packMain').querySelecto
 
 if(d.tab)return switchTab(d.tab)
 if(d.sort)return gridSend('sort',{z:d.sort})
-if(x&&e.ctrlKey){priorTap=null;return quickShortcut(x)}
+if(x&&e.ctrlKey){priorTap=null;if(packTab==='mill59'&&x.z==='bag')return x.c&&quickMill60(x);return quickShortcut(x)}
 if(x?.z==='belt'){if(!canSlot(focusItem))return note('防具は左の対応する部位に装備できます');if(selected.z==='bag'&&selectedCell()&&!chooseGear({...selected,c:selectedCell()}))return;return setSlot(x.i)}
 if(x){
 if(!x.c)return
