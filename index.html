@@ -617,7 +617,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">操作・音量設定</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.43 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.44 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -1189,6 +1189,167 @@ function reader(w,cx,cz){
   return blocks[4+((z>>4)-cz)*3+(x>>4)-cx][cellOffset(x,y,z)]
  }
 }
+
+// A vertical column anchored to the bottom carries its full span. Each step
+// away from a column spends capacity, including additional floors on a cantilever.
+const door44=t=>t>=26&&t<250
+const leaf44=t=>t===7||t===21
+const span44=t=>door44(t)?0:leaf44(t)?4:t===9||t===1||t===2?1:
+ t===255?9:t===254||t===16?8:t===17?6:t===18||t===15||t===253?5:
+ t===14||t===250||t===11?3:t===6?1:t===3||t===10||t>=256?6:4
+const steps44=[[1,0],[-1,0],[0,1],[0,-1]]
+function supports44(w,prior){
+ const cache=new Map()
+ const at=(x,y,z)=>prior?.get(vk(x,y,z))??rawCell(w,x,y,z)
+ function grounded(x,y,z){
+  let i=vk(x,y,z)
+  if(cache.has(i))return cache.get(i)
+  let t=at(x,y,z)
+  let ok=!!t&&!leaf44(t)&&!door44(t)&&(y<=YMIN||grounded(x,y-1,z))
+  cache.set(i,ok);return ok
+ }
+ return function supported(x,y,z,start){
+  let t=start??at(x,y,z)
+  if(!t)return false
+  if(door44(t))return !!at(x,y-(t%2?2:1),z)
+  if(!leaf44(t)&&(y<=YMIN||grounded(x,y-1,z)))return true
+  const queue=[[x,y,z,0,t]],seen=new Set([vk(x,y,z)])
+  for(let n=0;n<queue.length;n++){
+   let [a,b,c,cost,k]=queue[n]
+   if(cost>=span44(k))continue
+   for(let m=0;m<5;m++){
+    let xx=a+(m===4?0:steps44[m][0]),zz=c+(m===4?0:steps44[m][1]),yy=b-(m===4?1:0)
+    if(!inside(xx,yy,zz))continue
+    let id=vk(xx,yy,zz)
+    if(seen.has(id))continue
+    seen.add(id)
+    let v=at(xx,yy,zz)
+    if(!v||door44(v)||leaf44(v)&&!leaf44(t))continue
+    if(grounded(xx,yy,zz))return true
+    queue.push([xx,yy,zz,cost+1,v])
+   }
+  }
+  return false
+ }
+}
+function notify44(w,i,old,t){
+ if(door44(old)&&door44(t))return
+ const dirty=w.check44??={}
+ dirty[i]??=old
+}
+function scan44(w){
+ if(!w.check44)return
+ const edits=Object.entries(w.check44)
+ delete w.check44
+ const before=supports44(w,new Map(edits.map(([i,v])=>[+i,v]))),now=supports44(w)
+ let pending=w.pending44??={},seen=new Set()
+ function consider(x,y,z,placed=false){
+  if(!inside(x,y,z))return
+  let i=vk(x,y,z),t=rawCell(w,x,y,z)
+  if(!t||seen.has(i)&&!placed||door44(t)&&t%2)return
+  seen.add(i)
+  if(now(x,y,z)){delete pending[i];return}
+  if(!placed&&!before(x,y,z))return
+  pending[i]??=[w.t+.48+(hash(x,y,z)%11)*.014,t]
+ }
+ for(let [key,old] of edits){
+  let i=+key,[x,y,z]=xyz(i),t=rawCell(w,x,y,z)
+  if(t&&t!==old)consider(x,y,z,true)
+  if(!old||old===t)continue
+  // Only a severed column and cells within the largest possible reach can lose support.
+  for(let b=y;b<=YMAX;b++){
+   if(b!==y&&!rawCell(w,x,b,z))break
+   for(let dx=-9;dx<=9;dx++){
+    let r=9-Math.abs(dx)
+    for(let dz=-r;dz<=r;dz++)consider(x+dx,b,z+dz)
+   }
+  }
+ }
+ if(!Object.keys(pending).length)delete w.pending44
+}
+function fallParts44(w,x,y,z){
+ for(let o of w.parts){
+  if(o.hp<=0||o.y!==y+1||!touches(o,x+.5,z+.5,.49))continue
+  let cells=[]
+  for(let a=Math.floor(o.x-o.a+.001);a<=Math.floor(o.x+o.a-.001);a++)
+   for(let b=Math.floor(o.z-o.b+.001);b<=Math.floor(o.z+o.b-.001);b++)cells.push([a,b])
+  let floor=y
+  while(floor>=YMIN&&!cells.some(([a,b])=>rawCell(w,a,floor,b)))floor--
+  let target=floor+1
+  for(let other of w.parts)if(other!==o&&other.hp>0&&other.y<o.y&&overlaps(o,other))target=Math.max(target,Math.ceil(other.y+other.h))
+  if(target>=o.y)continue
+  o.drop44=[o.y,w.t];o.y=target
+ }
+}
+function impact44(w,f,y,shatter){
+ let {x,z,t}=f
+ w.crash44=[x,y,z,w.t,t]
+ if(!shatter)return
+ let k=builds[solids.indexOf(t)]
+ if(t===26)k='door'
+ if(t===9||leaf44(t))return
+ k??=t>=256?gems43[t-256][0]:t===13?'ore':t===6?'wood':t===2?'earth':'stone'
+ const loot=w.loot??=[]
+ let near=loot.find(a=>a.c[0]===k&&Math.abs(a.y-y)<1&&Math.hypot(a.x-x-.5,a.z-z-.5)<1.6)
+ if(near)near.c[1]++
+ else if(loot.length<160)loot.push({i:++w.seq,x:x+.5,y,z:z+.5,c:[k,1]})
+}
+function tick44(w){
+ if(w.check44){
+  for(let i of Object.keys(w.check44)){
+   let [x,y,z]=xyz(+i)
+   if(!rawCell(w,x,y,z))fallParts44(w,x,y,z)
+  }
+  scan44(w)
+ }
+ const falling=w.falls44??=[]
+ if(w.pending44){
+  let budget=18
+  for(let [key,[end,t]] of Object.entries(w.pending44)){
+   if(end>w.t)continue
+   if(!budget--||falling.length>=96)break
+   let i=+key,[x,y,z]=xyz(i)
+   delete w.pending44[key]
+   if(rawCell(w,x,y,z)!==t||supports44(w)(x,y,z))continue
+   if(door44(t)?!doorPair(w,x,y,z,0):!edit(w,i,0))continue
+   falling.push({x,y,z,t:door44(t)?26:t,start:w.t})
+   fallParts44(w,x,y,z)
+  }
+  if(!Object.keys(w.pending44).length)delete w.pending44
+ }
+ for(let i=falling.length-1;i>=0;i--){
+  let f=falling[i],{x,y,z,t}=f,at=y-9*(w.t-f.start)**2
+  let bottom=YMIN
+  for(let j=y-1;j>=YMIN;j--)if(rawCell(w,x,j,z)){bottom=j+1;break}
+  let obstructed=false
+  for(let o of w.parts)if(o.y<y&&o.y+o.h>bottom&&touches(o,x+.5,z+.5,.49)){bottom=o.y+o.h;obstructed=true}
+  if(touches(core,x+.5,z+.5,.49)&&core.h>bottom){obstructed=true;bottom=Math.min(y,core.h)}
+  const h=Math.max(at,bottom)
+  let hit=false
+  if(!leaf44(t))for(let a of [...Object.values(w.players),...w.mobs]){
+   if(a.online===false||a.hp<=0||Math.abs(a.x-x-.5)>.8||Math.abs(a.z-z-.5)>.8||a.y>=h+1||a.y+1.76<=h)continue
+   hit=true
+   if(y-h<1||a.grace>w.t||a.hit44>w.t)continue
+   let dmg=Math.min(32,Math.floor(5+4*(y-h)))
+   if(a.online){a.hp-=Math.round(dmg*(1-reduction(a)/100));a.hurt++;tell(a,'崩落に巻き込まれた')}
+   else hurtMob(w,a,dmg,0,1,false,.15)
+   a.hit44=w.t+.7
+  }
+  if(at>bottom&&!hit)continue
+  falling.splice(i,1)
+  let broken=hit||obstructed||y-bottom>4||bottom>=y||t>=256||[6,7,9,12,19,21,22,25,26].includes(t)||
+   (w.rides||[]).some(a=>Math.hypot(a.x-x-.5,a.z-z-.5)<1.3&&Math.abs(a.y-bottom)<2)||
+   !supports44(w)(x,bottom,z,t)||!edit(w,vk(x,bottom,z),t)
+  impact44(w,f,h,broken)
+ }
+}
+function restore44(w,old){
+ w.falls44=(old.falls44||[]).filter(f=>[f.x,f.y,f.z,f.t].every(Number.isInteger)&&inside(f.x,f.y,f.z)&&Number.isFinite(f.start)&&types[f.t]).slice(0,96)
+ if(old.check44)w.check44=Object.fromEntries(Object.entries(old.check44).filter(([i,v])=>validKey(+i)&&Number.isInteger(v)))
+ if(old.pending44)w.pending44=Object.fromEntries(Object.entries(old.pending44).filter(([i,v])=>validKey(+i)&&Array.isArray(v)&&Number.isFinite(v[0])&&Number.isInteger(v[1])))
+}
+
+
 function edit(w,i,t,network=false){
  if(!validKey(i)||!Number.isInteger(t)||t<0||(t>22&&(t<26||t>255))||t===20)return false
  let s=state(w),[x,y,z]=xyz(i),key=chunkOf(x,z),off=cellOffset(x,y,z)
@@ -1205,7 +1366,7 @@ function edit(w,i,t,network=false){
  }
  if(a.data===a.raw)a.data=a.raw.slice()
  a.data[off]=t
- if(!network)s.log.push([i,t])
+ if(!network){s.log.push([i,t]);notify44(w,i,old,t)}
  for(let dx of [-1,0,1])for(let dz of [-1,0,1])s.dirty.add(chunkOf(x+dx,z+dz))
  s.revision=(s.revision||0)+1;if(s.wear.delete(i))s.damageRev=(s.damageRev||0)+1;if(!(old>=26&&old<250&&t>=26&&t<250))s.effects.push({x,y,z,t:old||t,broken:!t});if(s.effects.length>25)s.effects.shift()
  return true
@@ -1381,7 +1542,14 @@ if(!error&&k==='door'){
  if(!voxel(w,x,y-1,z))error='床の上に設置してください'
  else if(!inside(x,y+1,z)||rawCell(w,x,y+1,z)||w.parts.some(a=>(a.y||0)+a.h>y&&(a.y||0)<y+2&&overlaps(a,o))||[...Object.values(w.players),...w.mobs,...w.rides].some(a=>a.online!==false&&touches(o,a.x,a.z,.36)&&(a.y||0)<y+2&&(a.y||0)+1.86>y))error='高さ2マスの空間が必要です'
 }
-return {hit,x,y,z,i,error}
+let material=solids[builds.indexOf(k)]
+let unstable=false
+if(material&&!error&&k!=='door'){
+ let s=state(w),key=i+'_'+material+'_'+s.revision
+ if(s.preview44?.key!==key)s.preview44={key,weak:!supports44(w)(x,y,z,material)}
+ unstable=s.preview44.weak
+}
+return {hit,x,y,z,i,error,unstable}
 }
 function dig(w,p,a,k){
 let i=a.i
@@ -1443,7 +1611,7 @@ let v=previewVoxel(w,p,k)
 if(v.error)return tell(p,v.error==='在庫なし'?'在庫なし。採掘またはクラフトで入手できます':v.error)
 if(i!==v.i)return
 if(k==='door'?!doorPair(w,v.x,v.y,v.z,Math.abs(Math.sin(p.yaw))>.7071?30:26):!edit(w,i,solids[builds.indexOf(k)]))return tell(p,'地形の変更上限に達しました')
-p[k]--;p.cd=.13
+p[k]--;p.cd=.13;if(v.unstable)tell(p,'支えが不足しています。下に柱を設置してください')
 }
 function gravity(w,p,d){
 let top=under(w,p)
@@ -3330,6 +3498,7 @@ for(let v of w.rides||[])if(!rider(w,v)&&ps.some(p=>dist(p,v)<50)){
  if(floor<v.y)v.y=Math.max(floor,v.y-7*d)
 }
 w.t+=d
+tick44(w)
 for(let o of w.parts)if(o.jobs?.length&&machine40(o))run40(w,o)
 for(let a of w.loot||[]){
  if(!ps.some(p=>dist(p,a)<36))continue
@@ -3480,7 +3649,7 @@ for(let o of w.parts)if(machine40(o)&&o.hp<=0)wreck40(w,o)
 w.parts=w.parts.filter(a=>a.hp>0);w.mobs=w.mobs.filter(g=>g.hp>0)
 for(let p of ps)if(p.hp<=0&&!p.down){if(p.vehicle)park(w,p);p.hp=0;p.down=6;p.reload=0}
 }
-return {mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,restoreDepot,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,core,plan,target,dist,clamp,spawn,block}
+return {span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,restoreDepot,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,core,plan,target,dist,clamp,spawn,block}
 })()
 
 const $=id=>document.getElementById(id),T=THREE
@@ -3889,7 +4058,7 @@ for(let i=0;i<pending.length;i++){
 swingLeaves();drawDamage(w,x,z)
 let target=opts.tool?.hit,at=opts.tool
 outline.visible=!!target;markerBlock.visible=!!target&&!at.dig&&Number.isFinite(at.x)
-if(markerBlock.visible)markerBlock.material.color.set(at.error?0xff5243:0x5fffc8)
+if(markerBlock.visible)markerBlock.material.color.set(at.error?0xff5243:at.unstable?0xff9724:0x5fffc8)
 if(target){
 outline.position.set(target.x+.5,target.y+.5,target.z+.5)
 outline.scale.set((target.width||1)+.008,(target.height||1)+.008,(target.depth||1)+.008)
@@ -5132,6 +5301,39 @@ const pulseRing=new T.Mesh(new T.RingGeometry(.94,1,72),new T.MeshBasicMaterial(
 pulseRing.rotation.x=-Math.PI/2;pulseRing.position.y=.32;S.add(pulseRing)
 let bob=0,zoom=0
 const parcels=new Map()
+
+const rubble44=[],geo44=new Map(),warn44=[]
+const unstable44=new T.LineBasicMaterial({color:0xff7722,transparent:true})
+const warningEdges44=new T.EdgesGeometry(cube)
+function showFalls44(w,p){
+ let n=0,m=0
+ unstable44.opacity=.65+.3*Math.sin(26*w.t)
+ if(w.pending44)for(let k in w.pending44){
+  let [x,y,z]=AV.xyz(+k)
+  if(Math.hypot(x-p.x,z-p.z)>32)continue
+  if(!warn44[n]){warn44[n]=new T.LineSegments(warningEdges44,unstable44);warn44[n].scale.setScalar(1.014);S.add(warn44[n])}
+  const o=warn44[n++];o.visible=true;o.position.set(x+.5,y+.5,z+.5)
+  if(n>=80)break
+ }
+ for(;n<warn44.length;n++)warn44[n].visible=false
+ for(let {x,y,z,t,start} of w.falls44||[]){
+  if(Math.hypot(x-p.x,z-p.z)>54)continue
+  let tile=t>=250?t-210:t===25?28:t
+  if(!geo44.has(tile)){
+   const geo=cube.clone(),uv=geo.attributes.uv
+   for(let i=0;i<uv.count;i++)uv.setXY(i,(tile%8+.02+.96*uv.getX(i))/8,1-(Math.floor(tile/8)+.98-.96*uv.getY(i))/8)
+   geo44.set(tile,geo)
+  }
+  if(!rubble44[m]){rubble44[m]=new T.Mesh(cube,plankMaterial);S.add(rubble44[m])}
+  let o=rubble44[m++],age=Math.max(0,w.t-start)
+  o.geometry=geo44.get(tile);o.visible=true;o.scale.setScalar(.966)
+  o.rotation.set(age*.27,age*(x%2?-.38:.43),age*.13)
+  o.position.set(x+.5,y+.5-9*age*age,z+.5)
+ }
+ for(;m<rubble44.length;m++)rubble44[m].visible=false
+}
+
+
 function drawLoot(w,p,opts,sec){
  let visible=new Set(),focus=opts.menu?null:AV.lootFocus(w,{...p,yaw:opts.yaw,pitch:opts.pitch})
  if(!opts.menu)for(let a of w.loot||[]){
@@ -5165,7 +5367,7 @@ for(let [y,r,c] of [[.77,.091,0x172527],[.82,.092,0xeb9a24],[.91,.084,0x162126]]
 oval(gunPlate,.046,-.091,.165,.063,.063,.069,0x263234)
 b(gunPlate,.042,-.082,.227,.078,.026,.016,0xf4aa3f)
 function draw(w,p,opts,sec,d){
-drawLoot(w,p,opts,sec);drawThrows(w,p,sec,opts)
+showFalls44(w,p);drawLoot(w,p,opts,sec);drawThrows(w,p,sec,opts)
 let {menu,preview,ads,yaw,pitch,recoil,melee,fov}=opts
 let {hh}=AV.clock(w),light=menu?.91:AV.clamp(Math.cos((hh-12)*Math.PI/12)*2.5+.5,0,1)
 let warm=menu?1:AV.clamp(1-Math.abs(hh-17)/4,0,1)
@@ -5204,7 +5406,7 @@ let keep=new Set()
 for(let o of w.parts){
 let k=o.i+'_'+o.open+'_'+!!o.reinforced;keep.add(k)
 if(!parts.has(k))parts.set(k,piece(o))
-let pieceModel=parts.get(k);skinDamage(pieceModel,1-o.hp/o.max)
+let pieceModel=parts.get(k);pieceModel.position.y=o.drop44?Math.max(o.y,o.drop44[0]-9*Math.max(0,w.t-o.drop44[1])**2):o.y||0;skinDamage(pieceModel,1-o.hp/o.max)
 pieceModel.visible=AV.dist(o,p)<65;if(pieceModel.rotor)pieceModel.rotor.rotation.y=sec*9;if(pieceModel.coils)for(let m of pieceModel.coils)m.material=mat(o.next>w.t?0x26596a:0x65faff)
 if(pieceModel.glow&&pieceModel.visible){
  let hot=lan?w.activeDevices?.includes(o.i):o.jobs?.[0]?.end>0
@@ -5293,12 +5495,12 @@ const defaults={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',run:'ShiftLe
 Object.assign(defaults,{prone:'KeyX',leanL:'KeyQ',leanR:'KeyE',atlas:'KeyM',inventory:'Tab',jump:'Space',crouch:'ControlLeft',drink:'KeyG',band:'KeyZ',pulse:'KeyY',kit:'KeyT',slot5:'Digit5',slot6:'Digit6',slot7:'Digit7',slot8:'Digit8'})
 Object.assign(labels,{prone:'伏せ切替',leanL:'左リーン（長押し）',leanR:'右リーン（長押し）',atlas:'エリアマップ',inventory:'所持品',jump:'ジャンプ',crouch:'しゃがみ切替',drink:'水を飲む',band:'止血包帯',pulse:'防衛パルス',kit:'壁を補強'})
 for(let i=0;i<8;i++){let k=['wall','low','trap','gate','slot5','slot6','slot7','slot8'][i];labels[k]='ベルト '+(i+1)}
-const mixLabels={master:'全体音量',shots:'銃声・リロード',effects:'採掘・ドア・効果音',boots:'足音・着地',infected:'ゾンビ',motor:'エンジン'}
-const defaultMix=Object.fromEntries(Object.keys(mixLabels).map(k=>[k,100]))
+const mixLabels={master:'マスター音量',music:'BGM音量',effects:'効果音量'}
+const defaultMix={master:100,music:35,effects:100}
 let aimDefaults={fov:100,sens:1.2,ads:1,invert:false,dpi:800}
 const saveB=load(baseKey+'.slot',0)===1,storeKey=baseKey+(saveB?'.B':''),otherKey=baseKey+(saveB?'':'.B')
 let cfg={...aimDefaults,...load(configKey,{})}
-cfg.mix={...defaultMix,...cfg.mix}
+cfg.mix=Object.fromEntries(Object.entries(defaultMix).map(([k,v])=>[k,AV.clamp(Number(cfg.mix?.[k]??v),0,100)]))
 if(saveB)cfg.belt=cfg.altBelt
 {
 if(cfg.bind&&!cfg.bind.prone){for(let [k,old] of Object.entries({use:'KeyE',med:'KeyQ',eat:'KeyF',remove:'KeyX'}))if(cfg.bind[k]===old)delete cfg.bind[k]}
@@ -5336,7 +5538,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley43-'+c.toLowerCase()
+const inviteID=c=>'ashvalley44-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -5804,7 +6006,7 @@ function snapshot(s,force=false){
    let a=AV.rider(world,v)
    return {condition:Math.ceil(v.condition*100)/100,fuel:Math.ceil(v.fuel),id:v.id,i:v.i,x:a?0:v.x,z:a?0:v.z,y:a?0:v.y,yaw:a?0:v.yaw,pilot:a?.id||'',cells:AV.vehicleNear(world,p,v)?v.cells:undefined}
   })
-  let meta={flight:(world.flight||[]).map(({x,y,z,k,i,end,landed})=>({x,y,z,k,i,end,landed})),tones:Object.fromEntries(Object.values(world.players).map(a=>[a.id,AV.armorKeys.map(k=>AV.grade(a,k))])),outfits:Object.fromEntries(Object.values(world.players).map(a=>[a.id,AV.outfit(a)])),loot:(world.loot||[]).filter(a=>AV.dist(a,p)<45),fleet,activeDevices:world.parts.filter(o=>o.jobs?.[0]?.end>0).map(o=>o.i),gear:p.gear,cells:AV.reconcile(p,'bag'),boxId,box:world.chests?.[boxId]||null,depot:world.depot,nextPulse:world.nextPulse,slot:s.slot,names,equip,jobs:p.jobs,message:p.message||'',at:savedAt,bad:saveFailed}
+  let meta={crash44:world.crash44,falls44:(world.falls44||[]).filter(f=>AV.dist(f,p)<56),pending44:Object.fromEntries(Object.entries(world.pending44||{}).filter(([i])=>{let [x,,z]=AV.xyz(+i);return Math.hypot(x-p.x,z-p.z)<34}).slice(0,80)),flight:(world.flight||[]).map(({x,y,z,k,i,end,landed})=>({x,y,z,k,i,end,landed})),tones:Object.fromEntries(Object.values(world.players).map(a=>[a.id,AV.armorKeys.map(k=>AV.grade(a,k))])),outfits:Object.fromEntries(Object.values(world.players).map(a=>[a.id,AV.outfit(a)])),loot:(world.loot||[]).filter(a=>AV.dist(a,p)<45),fleet,activeDevices:world.parts.filter(o=>o.jobs?.[0]?.end>0).map(o=>o.i),gear:p.gear,cells:AV.reconcile(p,'bag'),boxId,box:world.chests?.[boxId]||null,depot:world.depot,nextPulse:world.nextPulse,slot:s.slot,names,equip,jobs:p.jobs,message:p.message||'',at:savedAt,bad:saveFailed}
   let visibleParts=AV.viewParts41(world,p)
   let cache=AV.state(world),region=[p.x>>4,p.z>>4,cache.damageRev||0].join(':')
   let delta=[]
@@ -5890,7 +6092,7 @@ function receiveInfo(s,q){
  me.boxId=AV.validBox(q.boxId)?q.boxId:-1
  world.chests={}
  if(me.boxId>=0&&q.box)world.chests[me.boxId]=AV.cleanCells(q.box,'box')
- world.flight=Array.isArray(q.flight)?q.flight.slice(0,32).filter(b=>b&&AV.throwable(b.k)&&[b.i,b.x,b.y,b.z,b.end,b.landed||0].every(Number.isFinite)):[];world.activeDevices=Array.isArray(q.activeDevices)?q.activeDevices:[];me.jobs=AV.checkQueue(q.jobs);world.depot=q.depot;world.nextPulse=q.nextPulse;AV.restoreDepot(world)
+ world.falls44=(q.falls44||[]).slice(0,96);world.pending44=q.pending44||{};world.crash44=q.crash44;world.flight=Array.isArray(q.flight)?q.flight.slice(0,32).filter(b=>b&&AV.throwable(b.k)&&[b.i,b.x,b.y,b.z,b.end,b.landed||0].every(Number.isFinite)):[];world.activeDevices=Array.isArray(q.activeDevices)?q.activeDevices:[];me.jobs=AV.checkQueue(q.jobs);world.depot=q.depot;world.nextPulse=q.nextPulse;AV.restoreDepot(world)
  me.grace=Number.isFinite(q.equip.grace)?q.equip.grace:0;me.message=String(q.message).slice(0,120)
  savedAt=Number(q.at);saveFailed=!!q.bad
  if(initial){
@@ -5981,7 +6183,7 @@ $('filePicker').onchange=async()=>{
  let safe=AV.fresh()
  for(let k of ['t','seq','core','raids','wave','next','assault']){if(!Number.isFinite(w[k]))throw Error();safe[k]=w[k]}
  AV.restoreFleet(safe,w.rides);safe.failed=!!w.failed;safe.mobs=w.mobs;safe.used=w.used;safe.parts=w.parts;safe.loot=AV.cleanLoot(w.loot);for(let a of safe.loot)safe.seq=Math.max(safe.seq,a.i)
- AV.restoreBlocks(safe,w.blocks);AV.restoreWear(safe,w.fractures);safe.settled34=!!w.settled34;safe.keep34=Array.isArray(w.keep34)?w.keep34.filter(Number.isSafeInteger).slice(0,5000):undefined;safe.settled33=!!w.settled33;safe.edition=w.edition===7?7:6;safe.depot=w.depot;safe.nextPulse=w.nextPulse;AV.restoreDepot(safe);AV.restoreChests(safe,w.chests)
+ AV.restoreBlocks(safe,w.blocks);AV.restore44(safe,w);AV.restoreWear(safe,w.fractures);safe.settled34=!!w.settled34;safe.keep34=Array.isArray(w.keep34)?w.keep34.filter(Number.isSafeInteger).slice(0,5000):undefined;safe.settled33=!!w.settled33;safe.edition=w.edition===7?7:6;safe.depot=w.depot;safe.nextPulse=w.nextPulse;AV.restoreDepot(safe);AV.restoreChests(safe,w.chests)
  for(let piece of safe.parts){
  let r=AV.recipes.filter(r=>r.max).find(r=>r.id===piece.id)
  if(!r||!['x','z','a','b','h','i','hp'].every(k=>Number.isFinite(piece[k])))throw Error()
@@ -6044,7 +6246,7 @@ function loadFoley(){
  }
  let roomFx=ac.createConvolver(),wet=ac.createGain()
  roomFx.normalize=false;roomFx.buffer=ir;wet.gain.value=.105
- bus.connect(roomFx).connect(wet).connect(channels.master)
+ bus.connect(roomFx).connect(wet).connect(channels.effects)
 }
 function spatial(x,z){
  let dx=x-me.x,dz=z-me.z,d=Math.hypot(dx,dz)
@@ -6055,7 +6257,7 @@ function playFx(name,level,rate=1,delay=0,pan=0,cut=16000,category=name==='boot'
  let src=ac.createBufferSource(),gain=ac.createGain(),out=ac.createStereoPanner(),lp=ac.createBiquadFilter()
  src.buffer=foley[name];src.playbackRate.value=rate*(.956+Math.random()*.088)
  lp.frequency.value=cut;gain.gain.value=level;out.pan.value=pan
- src.connect(lp).connect(gain).connect(out).connect(channels[category])
+ src.connect(lp).connect(gain).connect(out).connect(bus)
  src.start(ac.currentTime+delay)
  return src
 }
@@ -6064,7 +6266,7 @@ function bodyTone(freq,end,volume,duration,delay=0,pan=0,category='effects'){
  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain(),out=ac.createStereoPanner()
  o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(end,t+duration*.83)
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume,t+.005);g.gain.exponentialRampToValueAtTime(.00005,t+duration)
- out.pan.value=pan;o.connect(g).connect(out).connect(channels[category]);o.start(t);o.stop(t+duration)
+ out.pan.value=pan;o.connect(g).connect(out).connect(bus);o.start(t);o.stop(t+duration)
 }
 function doorAudio(x,z,open,iron,leaf){
  let [level,pan]=spatial(x,z)
@@ -6088,6 +6290,45 @@ function materialSound(t){
  if([12,16,19,22].includes(t)){playFx('steel',.25,1.3);bodyTone(740,728,.062,.29);clickMetal(0,2450,.41);return}
  playFx('stone',.67);bodyTone(181,82,.09,.14)
 }
+
+let beat44=0,next44=0,lastCrash44=-1,lastRattle44=-1
+function score44(){
+ if(!bus||!playing||ac.state!=='running')return
+ const now=ac.currentTime
+ let impact=world.crash44
+ if(impact&&impact[3]!==lastCrash44){
+  lastCrash44=impact[3]
+  let [x,y,z,t,k]=impact,vol=.28/(1+.24*Math.hypot(x-me.x,y-me.y,z-me.z))
+  if(world.t-t<.35&&now-lastRattle44>.10){
+   lastRattle44=now
+   playFx([6,14,17,26,250].includes(k)?'wood':'boot',vol*2,.61,0,0,3200,'effects')
+   bodyTone(108,31,vol,.29)
+   clickMetal(.037,410,vol*.68,.16)
+  }
+ }
+ if(!cfg.mix.music||!cfg.mix.master||next44>now+.16)return
+ const night=AV.clock(world).night,step=beat44++%16
+ const chords=night?[[38,45,53,64],[34,41,50,57],[36,43,51,62],[33,40,48,58]]:[[38,45,53,64],[34,41,53,60],[41,48,57,64],[36,43,52,62]]
+ const notes=chords[step>>2],t=Math.max(now+.025,next44),pulse=night?1.16:1.36
+ function voice(note,gain,attack,release,type='sine',detune=0){
+  const o=ac.createOscillator(),env=ac.createGain()
+  o.type=type;o.frequency.value=440*2**((note-69)/12);o.detune.value=detune
+  env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(gain,t+attack)
+  env.gain.exponentialRampToValueAtTime(.00001,t+release)
+  o.connect(env).connect(channels.music);o.start(t);o.stop(t+release+.03)
+ }
+ if(step%4===0){
+  notes.forEach((note,i)=>voice(note,[.12,.064,.045,.032][i],1.45,7.3))
+  voice(notes[1]+12,.023,1.85,6.3,'triangle',-6)
+ }
+ if([1,3,6,9,10,14].includes(step)){
+  const lead=notes[step%2?3:2]+(night?0:12)
+  voice(lead,.048,.038,3.4);voice(lead+12,.009,.01,1.5,'sine',4)
+ }
+ next44=t+pulse
+}
+
+
 function worldAudio(){
  if(!bus||!playing||me.hp<=0)return
  let now=ac.currentTime
@@ -6122,9 +6363,9 @@ if(bus)return
 bus=ac.createDynamicsCompressor()
 bus.threshold.value=-12;bus.ratio.value=4;bus.attack.value=.002;bus.release.value=.13
 for(let k of Object.keys(mixLabels)){
- let node=channels[k]=ac.createGain();node.gain.value=0;node.connect(k==='master'?ac.destination:bus)
+ let node=channels[k]=ac.createGain();node.gain.value=0;node.connect(k==='master'?ac.destination:channels.master)
 }
-setLevels();bus.connect(channels.master);loadFoley()
+setLevels();bus.connect(channels.effects);loadFoley()
 noise=ac.createBuffer(1,ac.sampleRate*.24,ac.sampleRate)
 let a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
 ac.decodeAudioData(Uint8Array.from(atob(shotData),s=>s.charCodeAt()).buffer).then(b=>sample=b).catch(()=>note('発砲音の読み込みに失敗しました'))
@@ -6134,7 +6375,7 @@ if(!bus)return
 let t=ac.currentTime+offs,o=ac.createBufferSource(),filter=ac.createBiquadFilter(),a=ac.createGain()
 o.buffer=noise;filter.type='bandpass';filter.Q.value=2;filter.frequency.value=freq
 a.gain.setValueAtTime(gain,t);a.gain.exponentialRampToValueAtTime(.0001,t+d)
-o.connect(filter).connect(a).connect(channels[category]);o.start(t);o.stop(t+d)
+o.connect(filter).connect(a).connect(bus);o.start(t);o.stop(t+d)
 }
 function gunClick(t,f,v,d){clickMetal(t,f,v,d,'shots')}
 function reportShot(distance=0,pan=0){
@@ -6145,7 +6386,7 @@ b.buffer=sample;b.playbackRate.value=({smg:1.17,scatter:.68,carbine:.81}[model]|
 if(model==='scatter'){bodyTone(135,32,.43,.34,0,pan,'shots');gunClick(.34,740,.16,.15);gunClick(.51,1100,.15,.1)}
 if(model==='carbine')gunClick(.29,1150,.11,.11)
 lp.frequency.value=18000/(1+distance*.16);a.gain.value=.88/(1+distance*.12)
-out.pan.value=AV.clamp(pan,-1,1);b.connect(lp).connect(a).connect(out).connect(channels.shots)
+out.pan.value=AV.clamp(pan,-1,1);b.connect(lp).connect(a).connect(out).connect(bus)
 b.start()
 let loud=1/(1+distance*.15)
 bodyTone(149,42,.31*loud,.23,0,pan,'shots')
@@ -6176,7 +6417,7 @@ function updateEngine(){
  if(!on&&!engineSound)return
  if(!engineSound){
  let out=ac.createGain(),filter=ac.createBiquadFilter()
- out.gain.value=0;filter.connect(out);out.connect(channels.motor)
+ out.gain.value=0;filter.connect(out);out.connect(bus)
  let waves=['sine','triangle','triangle'].map(type=>{let o=ac.createOscillator();o.type=type;o.connect(filter);o.start();return o})
  engineSound={waves,out,filter}
  }
@@ -6343,7 +6584,7 @@ $('bind_'+k).onclick=()=>{waiting=k;$('bind_'+k).textContent='入力待ち…';$
 inventory(body)
 }else{
 $('hint').textContent='Esc でメニューに戻ります'
-body.innerHTML='<div class="manual"><b>鉱脈を探す</b><p>色の付いた岩をツルハシで採掘すると威力3倍。石炭は炉の燃料にできます。地下の採掘跡は鉱脈が多く、深く掘ると銀や金が見つかります。クラフトの「鉱業」で精錬と加工のレシピを確認できます。</p>'+AV.gems43.map(([k,name,,,hp,n,place,use])=>'<p>'+icon(k)+' '+name+' ×'+n+'　'+place+'　／　'+use+'</p>').join('')+'<b>山地と川</b><p>東西方向の道路をたどると橋に出ます。川は徒歩で渡れますが移動が遅くなります。白い山頂と青い川は地図で確認できます。</p><b>武器</b><p>装備から槍・大槌を手作りできます。マチェットや銃は作業台で製作。銃は共通弾薬で、短機関銃は長押しで連射します。</p><b>探索と潜伏</b><p>Mの地図で施設を探せます。市街地の補給箱は施設ごとに内容が違います。郊外の黄色い帯の備蓄ケースは斧で解体。白い服の叫び屋に見つかると周囲の感染者が集まります。物陰に隠れ、しゃがんで音を立てずに離れましょう。</p><b>石の斧から始める</b><p>'+cap('inventory')+' → クラフト'+' の「道具」で木材 2 と石 3 を使って石の斧を作ります。空のベルト枠では素手で採掘・攻撃できます。素材を集め、石の道具を鉄、鋼鉄の順で強化しましょう。木製バットは「装備」で作れます。</p><b>炉と作業台</b><p>「設備」で炉を作り、ベルトから設置。正面で '+cap('use')+' を押し、木材を燃料に鉄原料から鉄、鉄から鋼鉄を精錬します。鉄原料は廃車・鉄鉱石・補給箱から入手できます。鉄ができたら作業台を設置。鉄・鋼鉄の武器や道具は作業台で製作します。設備から 3 m 以内で予約すると、その場を離れても作業は続きます。設備を回収したり壊されたりすると予約した素材が戻ります。</p><b>レンチと特殊操作</b><p>道具で木材 1 と鉄 3 からレンチを製作。廃車の車体を叩くとガソリンと機械部品が手に入り、一部の車体からエンジンも回収できます。黒いタイヤからはタイヤと機械部品を回収できます。車両や設備に向かって '+cap('use')+' を長押しし、マウスを動かして離すと操作を実行します。中央で離すとキャンセルします。</p><b>自転車・バイク</b><p>作業台で「乗り物」を選び、製作後はベルトから平らな地面に設置。正面で '+cap('use')+' を押して乗り降りします。'+cap('forward')+' で前進、'+cap('back')+' で後退、マウスまたは左右の移動キーで旋回、'+cap('run')+' で加速、'+cap('jump')+' でブレーキ。停車して '+cap('reload')+' で荷台を開けます。バイクは廃車を解体して得たガソリンで走り、自転車は加速時に持久力を消費します。停車中に荷台で給油・修理できます。空で修理済みの車両は降りて '+cap('remove')+' で回収できます。</p><b>耐久と修理</b><p>敵・ブロックへの打撃と発砲で耐久が 1 減ります。破損しても装備は残ります。'+cap('inventory')+' で品物を選び「修理する」で素材を消費して全回復。強化でも耐久は全回復します。</p><b>ベルトと手持ちの操作</b><p>数字キーかホイールで持ち替え、'+cap('fire')+' で手に持った物を使います。ピストルは射撃。バット・ツルハシ・斧・ショベルは 3 m 以内を狙って近接攻撃。長押しで連続して振り、手前にあるブロックも壊せます。ブロックや防衛設備を選ぶと設置位置が表示されます。緑色の位置に '+cap('fire')+' または '+cap('ads')+' で設置します。'+cap('inventory')+' で所持品を開き、ベルトにドラッグして登録できます。</p><b>採掘とブロック建築</b><p>ツルハシは石・鉄、斧は木、ショベルは土や草地へのダメージが 3 倍です。道具はリュックからベルトに登録できます。スパイクは 1 マスの床に設置します。土は草地から入手し、木材・石材・鋼材・ガラスブロックは '+cap('inventory')+' → クラフト'+' の「ブロック」で製作します。'+cap('jump')+' で飛び上がり、足元にも置けます。地下は 12 m まで。崖下では掘った土で足場を作りましょう。</p><b>エリアマップ</b><p>'+cap('atlas')+' で周辺地図を開閉。北が上で、1 区画は 30 m 四方です。街の外は近づくと生成されます。地図をクリックすると自分だけの目的地を指定でき、ミニマップにも紫色の印が出ます。地図を開いている間も敵は動きます。</p><b>サバイバルの基本</b><p>'+cap('jump')+' でジャンプ。低いバリケードを飛び越えられます。'+cap('crouch')+' でしゃがむと気づかれにくくなります。銃声には遠くの感染者も反応します。橙色の服は俊足、ヘルメットは重装です。'+cap('melee')+' で近接攻撃。7 日ごとに大群が出現します。</p><p>中継機の近くで '+cap('pulse')+' を押すと半径 15 m の敵にダメージを与え、5 秒間動きを止めます。起動は 20 m 以内、再充電は 45 秒。仲間と弾薬や食料を融通するときは中継機の 5 m 以内で所持品の共有倉庫を開いてください。</p><b>所持品・製作</b><p>'+cap('inventory')+' で所持品を開き、ドラッグで移動や交換、Ctrl＋ドラッグで分割。ベルトにドラッグすると登録できます。補給箱や中継機で '+cap('use')+' を押し、右クリックか Ctrl＋左クリックでひと束ずつ移動。数字かホイールで持ち替え、'+cap('fire')+' で使用。'+cap('inventory')+' → クラフト'+' で製作、技能タブでレベルアップ時のポイントを振り分けます。所持品や製作画面でも時間は進みます。</p><p>'+cap('eat')+' で食事、'+cap('drink')+' で水分補給、'+cap('band')+' で止血、'+cap('med')+' で回復。感染には抗感染薬。感染が進むと持久力の回復が鈍り、100% で体力も減少します。鉄板ベストは自動装備です。'+cap('kit')+' で補強キットを使い防壁を強化できます。</p><b>01　／　物資の確保</b><p>木・廃車・黄色い箱の近くで正面を向いて '+cap('use')+'。壊した地形は保存されます。空にした箱は210秒で補充されます。マップの黄色は物資、赤は感染者、水色は仲間、白い菱形は中継機です。</p><b>02　／　拠点を築く</b><p>'+cap('inventory')+' → クラフト'+' で製作。防壁やゲートをベルトで選び、'+cap('reload')+' で90度回転、緑の場所で '+cap('fire')+' を押して設置。'+cap('use')+' でゲートを開閉、'+cap('repair')+' で修理、'+cap('remove')+' で建築物を回収できます。</p><b>03　／　夜間防衛</b><p>19時に感染者が加速。21時から翌1時まで交差点の中継機を守ると木材10・鉄6・弾薬24を獲得します。停止した中継機は木材と鉄で修理できます。倒れても6秒で復帰します。</p><b>04　／　招待URLで協力プレイ</b><p>ホストは「部屋を作る」で招待URLを発行し、「招待URLをコピー」で友人に共有します。受け取った人はPCのブラウザで開いて「参加する」を押してください。ホストを含め最大4人です。招待URLはこの部屋を閉じるまで有効です。部屋コードからも参加できます。</p><p>設定とソロの進行は自分のブラウザに、協力時の進行はホストのブラウザに保存されます。同じURLまたは同じファイルを同じブラウザで開くと、前のキャラクターで再開できます。ホストのタブは開いたままにしてください。回線の組み合わせによっては直接接続できません。</p></div>'
+body.innerHTML='<div class="manual"><b>支えと崩落</b><p>地面までつながる柱を立て、床を横に延ばします。木材は3マス、梁は6マス、鋼材は8マスが目安。張り出した先に壁を積むと支えを余分に使います。橙色の設置予告は支え不足。点滅したら離れてください。4マスを超える落下でブロックが砕け、落下物に当たると負傷します。</p><b>鉱脈を探す</b><p>色の付いた岩をツルハシで採掘すると威力3倍。石炭は炉の燃料にできます。地下の採掘跡は鉱脈が多く、深く掘ると銀や金が見つかります。クラフトの「鉱業」で精錬と加工のレシピを確認できます。</p>'+AV.gems43.map(([k,name,,,hp,n,place,use])=>'<p>'+icon(k)+' '+name+' ×'+n+'　'+place+'　／　'+use+'</p>').join('')+'<b>山地と川</b><p>東西方向の道路をたどると橋に出ます。川は徒歩で渡れますが移動が遅くなります。白い山頂と青い川は地図で確認できます。</p><b>武器</b><p>装備から槍・大槌を手作りできます。マチェットや銃は作業台で製作。銃は共通弾薬で、短機関銃は長押しで連射します。</p><b>探索と潜伏</b><p>Mの地図で施設を探せます。市街地の補給箱は施設ごとに内容が違います。郊外の黄色い帯の備蓄ケースは斧で解体。白い服の叫び屋に見つかると周囲の感染者が集まります。物陰に隠れ、しゃがんで音を立てずに離れましょう。</p><b>石の斧から始める</b><p>'+cap('inventory')+' → クラフト'+' の「道具」で木材 2 と石 3 を使って石の斧を作ります。空のベルト枠では素手で採掘・攻撃できます。素材を集め、石の道具を鉄、鋼鉄の順で強化しましょう。木製バットは「装備」で作れます。</p><b>炉と作業台</b><p>「設備」で炉を作り、ベルトから設置。正面で '+cap('use')+' を押し、木材を燃料に鉄原料から鉄、鉄から鋼鉄を精錬します。鉄原料は廃車・鉄鉱石・補給箱から入手できます。鉄ができたら作業台を設置。鉄・鋼鉄の武器や道具は作業台で製作します。設備から 3 m 以内で予約すると、その場を離れても作業は続きます。設備を回収したり壊されたりすると予約した素材が戻ります。</p><b>レンチと特殊操作</b><p>道具で木材 1 と鉄 3 からレンチを製作。廃車の車体を叩くとガソリンと機械部品が手に入り、一部の車体からエンジンも回収できます。黒いタイヤからはタイヤと機械部品を回収できます。車両や設備に向かって '+cap('use')+' を長押しし、マウスを動かして離すと操作を実行します。中央で離すとキャンセルします。</p><b>自転車・バイク</b><p>作業台で「乗り物」を選び、製作後はベルトから平らな地面に設置。正面で '+cap('use')+' を押して乗り降りします。'+cap('forward')+' で前進、'+cap('back')+' で後退、マウスまたは左右の移動キーで旋回、'+cap('run')+' で加速、'+cap('jump')+' でブレーキ。停車して '+cap('reload')+' で荷台を開けます。バイクは廃車を解体して得たガソリンで走り、自転車は加速時に持久力を消費します。停車中に荷台で給油・修理できます。空で修理済みの車両は降りて '+cap('remove')+' で回収できます。</p><b>耐久と修理</b><p>敵・ブロックへの打撃と発砲で耐久が 1 減ります。破損しても装備は残ります。'+cap('inventory')+' で品物を選び「修理する」で素材を消費して全回復。強化でも耐久は全回復します。</p><b>ベルトと手持ちの操作</b><p>数字キーかホイールで持ち替え、'+cap('fire')+' で手に持った物を使います。ピストルは射撃。バット・ツルハシ・斧・ショベルは 3 m 以内を狙って近接攻撃。長押しで連続して振り、手前にあるブロックも壊せます。ブロックや防衛設備を選ぶと設置位置が表示されます。緑色の位置に '+cap('fire')+' または '+cap('ads')+' で設置します。'+cap('inventory')+' で所持品を開き、ベルトにドラッグして登録できます。</p><b>採掘とブロック建築</b><p>ツルハシは石・鉄、斧は木、ショベルは土や草地へのダメージが 3 倍です。道具はリュックからベルトに登録できます。スパイクは 1 マスの床に設置します。土は草地から入手し、木材・石材・鋼材・ガラスブロックは '+cap('inventory')+' → クラフト'+' の「ブロック」で製作します。'+cap('jump')+' で飛び上がり、足元にも置けます。地下は 12 m まで。崖下では掘った土で足場を作りましょう。</p><b>エリアマップ</b><p>'+cap('atlas')+' で周辺地図を開閉。北が上で、1 区画は 30 m 四方です。街の外は近づくと生成されます。地図をクリックすると自分だけの目的地を指定でき、ミニマップにも紫色の印が出ます。地図を開いている間も敵は動きます。</p><b>サバイバルの基本</b><p>'+cap('jump')+' でジャンプ。低いバリケードを飛び越えられます。'+cap('crouch')+' でしゃがむと気づかれにくくなります。銃声には遠くの感染者も反応します。橙色の服は俊足、ヘルメットは重装です。'+cap('melee')+' で近接攻撃。7 日ごとに大群が出現します。</p><p>中継機の近くで '+cap('pulse')+' を押すと半径 15 m の敵にダメージを与え、5 秒間動きを止めます。起動は 20 m 以内、再充電は 45 秒。仲間と弾薬や食料を融通するときは中継機の 5 m 以内で所持品の共有倉庫を開いてください。</p><b>所持品・製作</b><p>'+cap('inventory')+' で所持品を開き、ドラッグで移動や交換、Ctrl＋ドラッグで分割。ベルトにドラッグすると登録できます。補給箱や中継機で '+cap('use')+' を押し、右クリックか Ctrl＋左クリックでひと束ずつ移動。数字かホイールで持ち替え、'+cap('fire')+' で使用。'+cap('inventory')+' → クラフト'+' で製作、技能タブでレベルアップ時のポイントを振り分けます。所持品や製作画面でも時間は進みます。</p><p>'+cap('eat')+' で食事、'+cap('drink')+' で水分補給、'+cap('band')+' で止血、'+cap('med')+' で回復。感染には抗感染薬。感染が進むと持久力の回復が鈍り、100% で体力も減少します。鉄板ベストは自動装備です。'+cap('kit')+' で補強キットを使い防壁を強化できます。</p><b>01　／　物資の確保</b><p>木・廃車・黄色い箱の近くで正面を向いて '+cap('use')+'。壊した地形は保存されます。空にした箱は210秒で補充されます。マップの黄色は物資、赤は感染者、水色は仲間、白い菱形は中継機です。</p><b>02　／　拠点を築く</b><p>'+cap('inventory')+' → クラフト'+' で製作。防壁やゲートをベルトで選び、'+cap('reload')+' で90度回転、緑の場所で '+cap('fire')+' を押して設置。'+cap('use')+' でゲートを開閉、'+cap('repair')+' で修理、'+cap('remove')+' で建築物を回収できます。</p><b>03　／　夜間防衛</b><p>19時に感染者が加速。21時から翌1時まで交差点の中継機を守ると木材10・鉄6・弾薬24を獲得します。停止した中継機は木材と鉄で修理できます。倒れても6秒で復帰します。</p><b>04　／　招待URLで協力プレイ</b><p>ホストは「部屋を作る」で招待URLを発行し、「招待URLをコピー」で友人に共有します。受け取った人はPCのブラウザで開いて「参加する」を押してください。ホストを含め最大4人です。招待URLはこの部屋を閉じるまで有効です。部屋コードからも参加できます。</p><p>設定とソロの進行は自分のブラウザに、協力時の進行はホストのブラウザに保存されます。同じURLまたは同じファイルを同じブラウザで開くと、前のキャラクターで再開できます。ホストのタブは開いたままにしてください。回線の組み合わせによっては直接接続できません。</p></div>'
 }}
 const goods={
  gun:['AV-9 ピストル','12 発装填。照準を合わせて頭部を狙うと威力が 2.5 倍。','M3 8h26v6H16l-2 5h-4l-2 7H3l3-12H3z M10 14h5l-2 4h-4'],
@@ -6776,7 +7017,7 @@ function handHUD(p,preview,hint){
  }else if(v||preview){
   let error=!p[k]?'在庫なし　'+cap('inventory')+' → クラフト'+' 製作':(v||preview).error
   action=cap('fire')+' 設置'+(preview&&!AV.transports.includes(k)?'　'+cap('reload')+' 回転':'')
-  hint=error||'<span style="color:#85ffda">設置可能</span>　'+(preview?'下を向くと手前に設置':'高さ '+v.y+' m')
+  hint=error||(v?.unstable?'<span style="color:#ff9d46">支え不足・設置すると落下</span>':'')||'<span style="color:#85ffda">設置可能</span>　'+(preview?'下を向くと手前に設置':'高さ '+v.y+' m')
  }
  if(AV.throwable(k)){action=cap('fire')+' 投げる';hint=AV.projectiles[k][5].split('。')[0]}
  if(!armed())$('ammo').innerHTML='<div class="handName">'+titleOf(k)+(v?.dig||k==='club'?'':'　× '+count(k))+'</div>'+action
@@ -6959,7 +7200,7 @@ if(!c)return '<div class="quiet">マスを選んで詳細を表示</div>'
 if(isEquipment(c[0]))return gearDetails(c)
 let [k,n]=c,r=AV.recipes[recFor(k)],isUse=canSlot(k)
 let desc=(goods[k][1]||r?.desc||'').split(' ベルトから左クリック')[0].split('　耐久 ')[0].split('　強度 ')[0]
-let data=AV.throwable(k)?[['範囲',AV.projectiles[k][3]+' m'],['作動','着弾時']]:r?.max?[['耐久値',r.max],['高さ',r.h+' m']]:AV.builds.includes(k)&&k!=='door'?[['強度',AV.strength[AV.solids[AV.builds.indexOf(k)]]],['サイズ','1 m³']]:[]
+let data=AV.throwable(k)?[['範囲',AV.projectiles[k][3]+' m'],['作動','着弾時']]:r?.max?[['耐久値',r.max],['高さ',r.h+' m']]:AV.builds.includes(k)&&k!=='door'?[['強度',AV.strength[AV.solids[AV.builds.indexOf(k)]]],['横支え',AV.span44(AV.solids[AV.builds.indexOf(k)])+' マス']]:[]
 return '<article class="itemInfo compact">'+itemHeading(k,itemKind(k),'所持 '+count(k))+'<p>'+desc+'</p>'+(data.length?attributes(data):'')+
  '<div class="specButtons">'+(isUse?'<button id="useItem" class="primary">'+(usable[k]?'使う':'手に持つ')+'</button>':'')+
  (r?'<button id="findRecipe">レシピ</button>':'')+(n>=2?'<button id="halve">半分に分ける</button>':'')+'</div>'+(usable[k]&&k!=='kit'?'<div id="condition"></div>':'')+'</article>'
@@ -7915,7 +8156,7 @@ let nextSelect39=0
 function frame(now){
 beltProfile()
 if(playing&&now>nextSelect39&&binding(slot)?.j>=0){nextSelect39=now+300;selectBelt(slot)}
- worldAudio();updateEngine()
+ score44();worldAudio();updateEngine()
 let d=Math.min(.1,(now-lastTime)/1000);lastTime=now
 if(playing){
 if(freeMouse)yaw+=edgeTurn*d*2.6
