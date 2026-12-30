@@ -5839,7 +5839,7 @@ function initAtlas(body){
   let r=e.currentTarget.getBoundingClientRect()
   let x=((e.clientX-r.left)/r.width*912-456)/4,z=((e.clientY-r.top)/r.height*912-456)/4
   if(Math.abs(x)>105||Math.abs(z)>105)return
-  let here={x:x+mapX,z:z+mapZ};let q=AV.nearbyPlaces(mapX,mapZ).find(o=>(venueFilter===-1||venueFilter===o.type)&&Math.abs(o.x-here.x)<10&&Math.abs(o.z-here.z+4.75)<3.5);pins.set(world,q||here);drawAtlas()
+  let here={x:x+mapX,z:z+mapZ};let q=AV.nearbyPlaces(mapX,mapZ).find(o=>(venueFilter===-1||venueFilter===o.type)&&Math.abs(o.x-here.x)<10&&Math.abs(o.z-here.z-4.75)<3.5);pins.set(world,q||here);drawAtlas()
  }
  $('clearPin').onclick=()=>{pins.delete(world);drawAtlas()}
  drawAtlas()
