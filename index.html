@@ -629,7 +629,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.87 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.88 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -1248,7 +1248,7 @@ function rural85(x,z,keep){
  const [a,b]=centre85(i,j)
  if(!saved86(keep,i,j)){
   let d=64
-  for(const o of district86(i,j).lots)d=Math.min(d,Math.max(Math.abs(x-o.x),Math.abs(z-o.z))-11)
+  for(const o of district88(i,j,keep).lots)d=Math.min(d,Math.max(Math.abs(x-o.x)-(o.w88?o.w88+2:11),Math.abs(z-o.z)-(o.d88?o.d88+2:11)))
   return Math.max(0,d)
  }
  return Math.max(0,Math.abs(x-a)-54,Math.abs(z-b)-39)
@@ -1271,6 +1271,75 @@ const regions86=new Map()
 function style86(i,j){
  return ({"-1,-1":1,"0,-1":4,"1,-1":0,"-1,0":2,"1,0":3,"-1,1":0,"0,1":1,"1,1":5})[i+','+j]??[0,0,0,1,1,1,2,2,3,3,4,5][hash(i,860,j)%12]
 }
+const expanded88=new Map()
+function old88(keep,i,j){return keep?.has?.('retain88:'+i+','+j)||saved86(keep,i,j)}
+function district88(i,j,keep){
+ const src=district86(i,j)
+ if(!i&&!j||src.style<4||old88(keep,i,j))return src
+ const key=i+','+j
+ if(expanded88.has(key))return expanded88.get(key)
+ const lots=src.lots.map(o=>({...o}))
+ const [a,b]=centre85(i,j)
+ for(let idx of src.style===5?[1,0,6,8]:[1]){
+  const old=lots[idx]
+  if(!old||old.cabin86)continue
+  const mall=idx===1||idx===8
+  let best=Infinity,selected
+  for(let [w,d] of mall?[[20,16],[16,14],[13,12]]:[[15,14],[13,12],[12,11]]){
+   for(let x=i*270-110;x<=i*270+110;x+=4)outer:for(let z=j*270-110;z<=j*270+110;z+=4){
+    if(Math.abs(x-i*270)+w>131||Math.abs(z-j*270)+d>131||Math.abs(x)<155&&Math.abs(z)<55)continue
+    const score=Math.hypot(x-a,z-b)+.28*Math.hypot(x-old.x,z-old.z)
+    if(score>=best||lane85(x,z).edge<Math.min(w,d)+1||river(x,z)<Math.min(w,d)+4)continue
+    if(lots.some(o=>o!==old&&Math.abs(o.x-x)<=w+(o.w88||10)+3&&Math.abs(o.z-z)<=d+(o.d88||10)+3))continue
+    let front=Infinity
+    for(let u=-w-1;u<=w+1;u++)for(let v of [-d-1,d+1]){
+     const edge=lane85(x+u,z+v).edge
+     if(edge<1||river(x+u,z+v)<3)continue outer
+     front=Math.min(front,edge)
+    }
+    for(let v=-d;v<=d;v++)for(let u of [-w-1,w+1]){
+     const edge=lane85(x+u,z+v).edge
+     if(edge<1||river(x+u,z+v)<3)continue outer
+     front=Math.min(front,edge)
+    }
+    if(front>7||score+front*3>=best)continue
+    best=score+front*3;selected={x,z,w88:w,d88:d}
+   }
+   if(selected)break
+  }
+  if(selected)Object.assign(old,selected)
+ }
+ if(expanded88.size>140)expanded88.clear()
+ const data={...src,lots}
+ expanded88.set(key,data);return data
+}
+function retain88(w){
+ const keep=new Set(w.keep84)
+ function stay(x,z){
+  if(Number.isFinite(x+z))keep.add('retain88:'+Math.round(x/270)+','+Math.round(z/270))
+ }
+ for(const o of [...w.parts,...w.rides||[],...Object.values(w.players),...w.loot||[]])stay(o.x,o.z)
+ for(const k of Object.keys(w.blocks||{})){const [x,y,z]=xyz(+k);stay(x,z)}
+ for(const k of [...Object.keys(w.chests||{}),...Object.keys(w.used||{})])if(+k>=SPAN*SPAN){let n=+k%(SPAN*SPAN);stay(Math.floor(n/SPAN)-LIMIT,n%SPAN-LIMIT)}
+ keep.add('v88');w.keep84=[...keep];terrainState.delete(w)
+}
+function size88(a,b,rot,W,D,spec,home,info){
+ if(info.fixed||info.kind==='farm')return [W,D]
+ if(info.lot?.w88)return [info.lot.w88,info.lot.d88]
+ const cap=town(a,b)?11:9
+ if(!home&&!spec)return [W,D]
+ let w=W,d=D
+ function safe(u,v){
+  const x=a+(rot?v:u),z=b+(rot?u:v)
+  return lane85(x,z).edge>.25&&river(x,z)>1
+ }
+ for(let i=0;i<6;i++){
+  if(w<cap&&Array.from({length:2*d+3},(_,k)=>k-d-1).every(v=>safe(w+2,v)&&safe(-w-2,v)))w++
+  if(d<cap&&Array.from({length:2*w+3},(_,k)=>k-w-1).every(u=>safe(u,d+2)&&safe(u,-d-2)))d++
+ }
+ return [w,d]
+}
+
 function district86(i,j){
  const id=i*65536+j
  if(regions86.has(id))return regions86.get(id)
@@ -1314,7 +1383,7 @@ function villages85(x,z,keep){
  let legacy=false
  for(let i=Math.ceil((x-227)/270);i<=Math.floor((x+227)/270);i++)for(let j=Math.ceil((z-227)/270);j<=Math.floor((z+227)/270);j++){
   if(saved86(keep,i,j)){legacy=true;continue}
-  for(const o of district86(i,j).lots)if(Math.abs(o.x-x)<=108&&Math.abs(o.z-z)<=108&&!old85(keep,o.x,o.z))out.push({...o})
+  for(const o of district88(i,j,keep).lots)if(Math.abs(o.x-x)<=108&&Math.abs(o.z-z)<=108&&!old85(keep,o.x,o.z))out.push({...o})
  }
  if(legacy)out.push(...legacy86(x,z,keep).filter(o=>saved86(keep,Math.round(o.x/270),Math.round(o.z/270))))
  return out
@@ -1448,7 +1517,17 @@ function lanes84(raw,x0,z0,keep){
  }
 }
 
+const central88=[
+ [-76,78,-82,90,15,12,'tower'],[74,-72,75,-88,15,14,'mall'],
+ [42,55,46,49,11,14,'tower'],[56,13,49,13,15,10,'mall']
+]
 function place84(o,keep){
+ const site=original88(o,keep)
+ if(!site||!town(site.x,site.z)||keep===false||old88(keep,0,0))return site
+ const row=central88.find(r=>r[0]===site.x&&r[1]===site.z)
+ return row?{...site,x:row[2],z:row[3],w88:row[4],d88:row[5]}:site
+}
+function original88(o,keep){
  const {x,z}=o
  if(keep===false||keep?.has(key70(x,z)))return o
  const seed=hash(x,844,z)
@@ -1474,11 +1553,16 @@ const city87={'-45,-45':'mall','12,-16':'mall','-13,-12':'tower','17,18':'tower'
 function place87(x,z,keep){
  const i=Math.round(x/270),j=Math.round(z/270)
  if(keep?.has?.('old87:'+key70(x,z))||saved86(keep,i,j)||old85(keep,x,z))return {}
- if(!i&&!j)return {tier:5,kind:city87[key70(x,z)]}
- const d=district86(i,j),n=d.lots.findIndex(o=>o.x===x&&o.z===z&&!o.cabin86)
+ if(!i&&!j){
+  const prior=city87[key70(x,z)]
+  if(old88(keep,0,0))return {tier:5,kind:prior}
+  const row=central88.find(r=>r[2]===x&&r[3]===z)
+  return row?{tier:5,kind:row[6],lot:{w88:row[4],d88:row[5]}}:{tier:5,kind:prior==='apt'?prior:undefined}
+ }
+ const d=district88(i,j,keep),n=d.lots.findIndex(o=>o.x===x&&o.z===z&&!o.cabin86)
  if(n<0)return {}
  const lists=[[],['farm','barn','home','shop'],['shop','garage','home','farm','barn','home','shop'],['shop','apt','garage',null,'home'],['apt','mall',null,'apt',null,null,'shop'],['tower','mall','apt',null,'apt',null,'tower',null,'mall',null,'apt']]
- return {tier:d.style,kind:lists[d.style][n]}
+ return {tier:d.style,kind:lists[d.style][n],lot:d.lots[n]}
 }
 function describe87(o,keep){
  const info=place87(o.x,o.z,keep),spec=special87[info.kind]
@@ -2005,19 +2089,22 @@ function front71(a,b){
 }
 const lots72=new Map(),dirs72=[[0,1],[0,-1],[1,0],[-1,0]]
 function plan72(a,b,protected87){
- const key=key70(a,b),{kind,tier=0}=place87(a,b,protected87),spec=special87[kind],cacheKey=key+':'+tier
+ const key=key70(a,b),info=place87(a,b,protected87),{kind,tier=0}=info,spec=special87[kind]
+ info.fixed=old88(protected87,Math.round(a/270),Math.round(b/270))||old85(protected87,a,b)||protected87?.has?.('old87:'+key)
+ const cacheKey=key+':'+tier+':'+info.fixed
  const tower=kind==='tower',mall=kind==='mall',apt=kind==='apt',farm=kind==='farm',barn=kind==='barn',rural=farm||barn,field87=[]
  if(lots72.has(cacheKey))return lots72.get(cacheKey)
  const t=spec?spec[1]:lot71(a,b),f=front71(a,b),h=hash(a+103,721,b+77),layout=spec?0:h%6,rot=layout===2||layout===5,flip=h&16?-1:1
  const industrial=t===1||t===4,home=t===8||t===9
- const W=farm?4:barn?6:mall?8:Math.min(town(a,b)?9:8,(industrial||t===0?8:home?6:7)+((h>>6)&1)),D=farm?3:mall?8:Math.min(town(a,b)?8:7,6+((h>>>7)%3))
+ const w87=farm?4:barn?6:mall?8:Math.min(town(a,b)?9:8,(industrial||t===0?8:home?6:7)+((h>>6)&1)),d87=farm?3:mall?8:Math.min(town(a,b)?8:7,6+((h>>>7)%3))
+ const [W,D]=size88(a,b,rot,w87,d87,spec,home,info),mega=W>=12||D>=12
  const cabin86=t===9&&isCabin86(a,b),floors=spec?spec[2]:cabin86?1:t===8||t===1?2:t===9||t===0?3:2+((h>>10)&1),roof=4*floors
  const wall=[11,18,250,18,8,253,0,0,8,14][t],trim=[251,17,17,253,17,16,0,0,11,11][t],side=rot?W:D
  const entry=spec?0:rot?0:layout===0?-2:layout===4?1:0,sign=rot?0:entry*flip
- const cells=new Uint16Array(21*21*35),loot=[],guards=[],extra80=[],decor=[],stairs=[],doors=[],rooms=[]
+ const radius88=Math.max(W,D,8)+2,stride88=radius88*2+1,cells=new Uint16Array(stride88*stride88*35),loot=[],guards=[],extra80=[],decor=[],stairs=[],doors=[],rooms=[]
  const pos=(u,v)=>[a+(rot?v:u)*flip,b+f*(rot?u:v)]
  const inner=(x,z)=>rot?[(z-b)*f,(x-a)*flip]:[(x-a)*flip,(z-b)*f]
- const idx=(u,v,y)=>((u+10)*21+v+10)*35+y+3
+ const idx=(u,v,y)=>((u+radius88)*stride88+v+radius88)*35+y+3
  function put(u,v,y,c){cells[idx(u,v,y)]=c}
  function get(u,v,y){return cells[idx(u,v,y)]}
  function footprint(u,v,l){
@@ -2034,7 +2121,7 @@ function plan72(a,b,protected87){
   }
  }
  function inside(u,v,l){return footprint(u,v,l)&&dirs72.every(([i,j])=>footprint(u+i,v+j,l))}
- const baseX=-W+1+((h>>>19)%Math.min(4,W-4)),firstRun=(h&32)?1:-1
+ const baseX=mega?-5:-W+1+((h>>>19)%Math.min(4,W-4)),firstRun=(h&32)?1:-1
  const bend=!spec&&floors===3&&!!(h&4096)
  const runs=[{x:baseX,r:firstRun},{x:baseX+(bend?2:0),r:bend?-firstRun:firstRun}]
  while(runs.length<floors-1)runs.push(runs[0])
@@ -2049,7 +2136,7 @@ function plan72(a,b,protected87){
   const flight=(u,v)=>steps(u,v,next)
   const start=l?[prev.x,4*prev.r]:rot?[W-1,entry]:[entry,D-1],end=[stairX,-5*run]
   const zone=(u,v)=>inside(u,v,l)&&!flight(u,v)&&!steps(u,v,prev)
-  const keep=(u,v)=>Math.abs(u-stairX-.5)<1.6||prev&&Math.abs(u-prev.x-.5)<1.6||Math.abs(u)<=1&&Math.abs(v)<2||Math.abs(u-start[0])+Math.abs(v-start[1])<=1
+  const keep=(u,v)=>mega&&(Math.abs(u)<=1||(v===5||v===-5&&u>=-6&&u<=2))||Math.abs(u-stairX-.5)<1.6||prev&&Math.abs(u-prev.x-.5)<1.6||Math.abs(u)<=1&&Math.abs(v)<2||Math.abs(u-start[0])+Math.abs(v-start[1])<=1
   const cell=(u,v)=>[...pos(u,v),y]
   for(let u=-W;u<=W;u++)for(let v=-D;v<=D;v++){
    if(!footprint(u,v,l))continue
@@ -2078,6 +2165,10 @@ function plan72(a,b,protected87){
   }
   if(!l){
    const u=rot?W:entry,v=rot?entry:D
+   if(mega){
+    put(0,-D,0,26);put(0,-D,1,27)
+    for(let x of [-W,W]){put(x,5,0,30);put(x,5,1,31)}
+   }
    put(u,v,0,26);put(u,v,1,27)
    for(let k=-3;k<=3;k++){
     let x=rot?W+1:entry+k,z=rot?k:D+1
@@ -2096,11 +2187,14 @@ function plan72(a,b,protected87){
   function divider(u,v,axis,door){
    if(!zone(u,v)||keep(u,v))return
    let d=axis===(rot?1:0)?26:30
-   splits.set(u*32+v,d)
+   splits.set(u*64+v,d)
    put(u,v,y,door?d:wall);put(u,v,y+1,door?d+1:(u+v)%3?wall:9);put(u,v,y+2,trim)
   }
   for(let u=-W;u<=W;u++)for(let v=-D;v<=D;v++){
    if(!zone(u,v))continue
+   if(mega&&Math.abs(v)===7)divider(u,v,0,Math.abs(u)%6===2)
+   if(mega&&Math.abs(v)>7&&u%6===0)divider(u,v,1,Math.abs(v)===10)
+   if(mega&&Math.abs(v)<7&&Math.abs(u)>7&&u%6===0)divider(u,v,1,Math.abs(v)===2)
    if(mall&&u>=1&&Math.abs(v)===3)divider(u,v,0,u===2||u===5)
    if(mall&&u===4&&Math.abs(v)>3)divider(u,v,1,false)
    if(pattern===0&&Math.abs(v)===2)divider(u,v,0,u===-2||u===2)
@@ -2109,7 +2203,7 @@ function plan72(a,b,protected87){
    if(pattern===3&&(u===-2||v===2&&u>=0))divider(u,v,u===-2?1:0,u===-2?Math.abs(v)===3:u===1)
   }
   // Link partitioned rooms, preferring doorways over tearing out walls.
-  const id=(u,v)=>u*32+v
+  const id=(u,v)=>u*64+v
   function flood(){
    const queue=[start],seen=new Set([id(...start)])
    for(let j=0;j<queue.length;j++){
@@ -2125,7 +2219,7 @@ function plan72(a,b,protected87){
    return {queue,seen}
   }
   let region=flood()
-  for(let n=0;n<12;n++){
+  for(let n=0;n<(mega?50:12);n++){
    let breached=false
    outer:for(let [u,v] of region.queue)for(let [du,dv] of dirs72){
     const x=u+du,z=v+dv,q=x+du,r=z+dv
@@ -2160,7 +2254,7 @@ function plan72(a,b,protected87){
    let q=points[index]||choose(j===0,3)||choose(false,1)
    if(q)guards.push({at:cell(...q),l,boss:last&&!j,flank:j===1})
   }
-  for(let j=0;j<(mall?3:l===0?2:last?2:1);j++){
+  for(let j=0;j<(farm?0:mega?mall?5:3:mall?3:l===0?2:last?2:1);j++){
    let q=choose(!j,2)||choose(false,1)
    if(!q)continue
    const [x,z]=pos(...q),final=last&&j===0
@@ -2170,7 +2264,7 @@ function plan72(a,b,protected87){
    loot.push({x:x+.5,z:z+.5,y,kind:'box',facility71:t,tier87:tier,kind87:kind,type49:type,final72:final&&!rural,lot72:key,id49:(2+l)*SPAN*SPAN+(x+LIMIT)*SPAN+z+LIMIT,label:farm?'農園の収穫箱':barn?'納屋の資材箱':mall&&!final?['食品売り場','薬局','ホームセンター'][l]:final?'最奥の保管箱・'+(spec?.[0]||venues[t]):names49[type],turn:Math.atan2(nx-x,nz-z),h:type<2?1.84:type===5?.65:.55,a:.46,b:.38})
   }
   for(let [u,v] of candidates){
-   if(points.length>6+(h+l)%3||points.some(([x,z])=>Math.hypot(u-x,v-z)<1.7))continue
+   if(points.length>(mega?24:6)+(h+l)%3||points.some(([x,z])=>Math.hypot(u-x,v-z)<1.7))continue
    const count=region.queue.length
    const furnishing=mall?[2,0,4][l]:t
    put(u,v,y,furnishing===0||furnishing===9?266:furnishing===4?16:14)
@@ -2180,7 +2274,7 @@ function plan72(a,b,protected87){
    decor.push({at:cell(u,v),t:furnishing,part:hash(a+u,l,b+v)%3})
   }
   // Reserve additional ambushes after placing all furniture and containers.
-  const target80=tier===0?(last?4:3):Math.max(count,[0,2,3,3,4,5][tier]+(last&&tier>=3?1:0))
+  const target80=mega?(last?8:6):tier===0?(last?4:3):Math.max(count,[0,2,3,3,4,5][tier]+(last&&tier>=3?1:0))
   for(let j=count;j<target80;j++){
    const q=choose(j===count,2.5)||choose(false,1.5)||choose(false,1)
    if(q)extra80.push({at:cell(...q),l,flank:j===count,extra80:true})
@@ -2269,14 +2363,14 @@ if(tower||apt||mall){
   }
  }
 
-const result={key,t,a,b,f,layout,name87:spec?.[0],tier87:tier,kind87:kind,field87,cabin86,variant:flip,rot,sign,side,W,D,roof,floors,loot,guards,doors,rooms,decor,stairs,
+const result={key,t,a,b,f,layout,radius88,name87:spec?.[0],tier87:tier,kind87:kind,field87,cabin86,variant:flip,rot,sign,side,W,D,roof,floors,loot,guards,doors,rooms,decor,stairs,
   has(x,z,l){return inside(...inner(x,z),l)},
   sample(x,z,y){let [u,v]=inner(x,z);return cells[idx(u,v,y)]}}
  if(lots72.size>=128)lots72.delete(lots72.keys().next().value)
  lots72.set(cacheKey,result);return result
 }
 function write72(raw,x0,z0,p){
- for(let x=Math.max(x0,p.a-10);x<=Math.min(x0+15,p.a+10);x++)for(let z=Math.max(z0,p.b-10);z<=Math.min(z0+15,p.b+10);z++){
+ for(let x=Math.max(x0,p.a-p.radius88);x<=Math.min(x0+15,p.a+p.radius88);x++)for(let z=Math.max(z0,p.b-p.radius88);z<=Math.min(z0+15,p.b+p.radius88);z++){
   const r=Math.abs(x-p.a),s=Math.abs(z-p.b)
   const u=p.rot?s:r,v=p.rot?r:s
   if(u>Math.max(p.W,7)+1||v>Math.max(p.D,7)+(p.rot?0:1))continue
@@ -2331,15 +2425,15 @@ function inside72(w,p){
  if(p.hp<=0||p.y<-.1||p.y>=28||p.vehicle||p.nextRoom72>w.t)return
  p.nextRoom72=w.t+.24
  const s=state(w),x=Math.floor(p.x),z=Math.floor(p.z),k=chunkOf(x,z)
- if(s.lotKey72!==k){s.lotKey72=k;s.near72=nearbyPlaces(x,z,s.keep84).filter(q=>Math.abs(x-q.x)<30&&Math.abs(z-q.z)<30)}
+ if(s.lotKey72!==k){s.lotKey72=k;s.near72=nearbyPlaces(x,z,s.keep84).filter(q=>Math.abs(x-q.x)<39&&Math.abs(z-q.z)<39)}
  for(const {x:a,z:b} of s.near72){
   const lot=key70(a,b)
-  if(Math.abs(x-a)>11||Math.abs(z-b)>11||s.keep70.has(lot))continue
+  if(Math.abs(x-a)>22||Math.abs(z-b)>22||s.keep70.has(lot))continue
   if(s.keep71.has(lot)||s.keep72.has(lot)){inside70(w,p);continue}
   const plan=plan72(a,b,s.keep84),l=Math.floor((p.y+.1)/4)
   if(l>=plan.floors||secured72(w,a,b))continue
   const entered=plan.has(x,z,l),flags=w.rooms56??={}
-  if(!entered&&Math.hypot(x-a-plan.sign,z-b-plan.side*plan.f)>3.6)continue
+  if(!entered&&Math.hypot(x-a-plan.sign,z-b-plan.side*plan.f)>3.6&&!(plan.radius88>=14&&(Math.hypot(x-a,z-b+plan.D*plan.f)<3.6||Math.hypot(Math.abs(x-a)-plan.W,z-b-5*plan.f)<3.6)))continue
   const count=Object.values(w.players).filter(q=>q.online&&q.hp>0&&dist(p,q)<24).length
   const cleared80=new Set()
   for(const [i,g] of plan.guards.entries())if(!g.extra80&&flags['watch:'+lot+':'+i]>w.t)cleared80.add(g.l)
@@ -2415,7 +2509,7 @@ function houses70(raw,cx,cz,keep,old,prior,locked){
  }
 for(const {x:a,z:b,type:id71} of moved.filter(Boolean)){
   const k=key70(a,b)
-  if(Math.abs(a-x0-8)>18||Math.abs(b-z0-8)>18||keep.has(k))continue
+  if(Math.abs(a-x0-8)>30||Math.abs(b-z0-8)>30||keep.has(k))continue
   if(!old.has(k)&&!prior.has(k)){write72(raw,x0,z0,plan72(a,b,locked));continue}
   const legacy=old.has(k),t=legacy?venue(a,b):id71
   if(Math.abs(a-x0-8)>15||Math.abs(b-z0-8)>14||keep.has(key70(a,b)))continue
@@ -3021,7 +3115,7 @@ if(chip(w,h.i,(g?.role73===8?2:1)/limit))edit(w,h.i,0)
 }
 
 function fresh(){
-let w={v:3,keep84:['v85','v86','v87'],settled34:true,settled33:true,pace:27,offset70:0,keep72:[],keep71:[],t:0,seq:0,core:0,raids:0,wave:0,next:45,assault:0,rides:[],parts:[],mobs:[],used:{},players:{}}
+let w={v:3,keep84:['v85','v86','v87','v88'],settled34:true,settled33:true,pace:27,offset70:0,keep72:[],keep71:[],t:0,seq:0,core:0,raids:0,wave:0,next:45,assault:0,rides:[],parts:[],mobs:[],used:{},players:{}}
 spawn(w,3,-33)
 for(let i=0;i<20;i++){let x=Math.random()*196-98,z=Math.random()*196-98;if(Math.hypot(x,z)>33)spawn(w,x,z)}
 return w
@@ -3739,6 +3833,58 @@ function cookRecipes50(){
 
 const beasts50={4:['シカ',1.14,.36,.69,1.39,6,3,2],5:['イノシシ',.81,.36,.57,.59,10,4,2],6:['ウサギ',.37,.18,.26,.32,2,1,0],7:['ゾンビ犬',.76,.29,.53,.69,5,0,0]}
 const wild50=g=>g.kind>=4&&g.kind<=6
+function crop88(w,p){
+ if(p.vehicle||p.y>3||p.y<-.6)return
+ const s=state(w),k=chunkOf(Math.floor(p.x),Math.floor(p.z))
+ if(s.farmKey88!==k){
+  s.farmKey88=k
+  s.fields88=nearbyPlaces(p.x,p.z,s.keep84).filter(o=>o.name87==='農園'&&dist(o,p)<39).flatMap(o=>plan72(o.x,o.z,s.keep84).field87)
+ }
+ if(!s.fields88.length)return
+ const c=Math.cos(p.pitch),dx=-Math.sin(p.yaw)*c,dy=Math.sin(p.pitch),dz=-Math.cos(p.yaw)*c
+ let best,limit=Math.min(3.3,solidHit(w,p,3.3)?.d??3.3)
+ for(const [x,z,corn] of s.fields88){
+  if(Math.abs(p.x-x-.5)>4||Math.abs(p.z-z-.5)>4||w.used['crop:'+x+','+z]>w.t)continue
+  const d=ray({x:x+.5,z:z+.5,a:.42,b:.45,h:corn?1.17:.46},p,dx,dy,dz)
+  if(d>=limit||voxel(w,x,-1,z)!==3||voxel(w,x,0,z))continue
+  limit=d;best={x,z,seed:corn?'corn63':'potato63',name:corn?'トウモロコシ':'ジャガイモ'}
+ }
+ return best
+}
+function harvest88(w,p){
+ const crop=crop88(w,p)
+ if(!crop)return tell(p,'畑の作物に照準を合わせてください')
+ const {x,z,seed,name}=crop,food=seeds63[seed][0]
+ const extra=Math.random()<.08
+ const free=reconcile(p,'bag').filter(v=>!v).length
+ if(free<Number(!p[food])+Number(extra&&!p[seed]))return tell(p,'リュックに空きが必要です')
+ w.used['crop:'+x+','+z]=w.t+seeds63[seed][2]
+ p[food]=(p[food]||0)+1
+ if(extra)p[seed]=(p[seed]||0)+1
+ reconcile(p,'bag');tell(p,name+' ×1'+(extra?' と種 ×1':'')+' を収穫')
+}
+function livestock88(w,ps){
+ if(w.nextBarn88>w.t)return
+ w.nextBarn88=w.t+2
+ const keep=state(w).keep84
+ for(const p of ps)for(const o of nearbyPlaces(p.x,p.z,keep)){
+  if(o.name87!=='納屋'||dist(p,o)>35||w.mobs.length>=50)continue
+  const key='barn:'+o.x+','+o.z
+  if(w.used[key]>w.t||w.mobs.some(g=>g.barn88===key))continue
+  w.used[key]=w.t+4320
+  if(Math.random()>=.42)continue
+  const plan=plan72(o.x,o.z,keep),kind=Math.random()<.6?6:5
+  let left=kind===6?2:1
+  for(let u=-4;u<=4&&left;u+=2)for(let v of [-3,2]){
+   const x=o.x+u+.5,z=o.z+v+.5
+   if(!left||!plan.has(Math.floor(x),Math.floor(z),0)||!voxel(w,Math.floor(x),-1,Math.floor(z))||!voxel(w,Math.floor(x),3,Math.floor(z))||block(w,x,z,.42,0)||ps.some(q=>dist(q,{x,z})<4)||w.mobs.some(g=>dist(g,{x,z})<1)||plan.loot.some(q=>dist(q,{x,z})<1))continue
+   const hp=beasts50[kind][5]
+   w.mobs.push({i:++w.seq,x,z,y:0,kind,hp,max:hp,raid:false,vy:0,cd:0,slow:0,angle:0,barn88:key,home88:{x,z}})
+   left--
+  }
+ }
+}
+
 function seed50(w,ps){
  if(w.nextWild50>w.t)return
  w.nextWild50=w.t+16
@@ -3774,6 +3920,7 @@ function wander50(w,g,ps,d){
  }else if(!(g.roam50>w.t)){
   g.roam50=w.t+2+Math.random()*4;g.walk50=w.t+Math.random()*2.5;g.angle+=Math.random()*3-1.5
  }else if(g.walk50<w.t)return
+ if(g.home88&&!charge&&dist(g,g.home88)>2.7)g.angle=Math.atan2(g.home88.x-g.x,g.home88.z-g.z)
  let step=d*(g.slow>0?.2:1)*(charge?4.15:r<10||g.alert>w.t?g.kind===4?5.8:4.2:.8)
  let dx=step*Math.sin(g.angle),dz=step*Math.cos(g.angle),x=g.x+dx,z=g.z+dz
  if(block(w,x,z,.34,g.y)&&!block(w,x,z,.34,g.y+1)&&g.vy===0)g.y+=1
@@ -4882,7 +5029,7 @@ const packKeys=['cash47',...fieldItems,...newArms,'oldhelmet','oldgloves','oldbo
 const size={bag:Math.max(56,Math.ceil(packKeys.length/8)*8),box:18,trunk:24}
 const amount=(p,k)=>equipment.includes(k)?Number(owned(p,k)):k==='vest'?Number(p.vest>0):Number.isSafeInteger(p[k])&&p[k]>0?p[k]:0
 const sum=(a,k)=>a.reduce((n,c)=>n+(c?.[0]===k?c[1]:0),0)
-const validBox=i=>site49(i)?.kind==='box'
+const validBox=(i,w)=>site49(i,w)?.kind==='box'
 // A bag cell references the active item (-1) or a specific additional item.
 // Stats always come from authoritative gear, including for restored layouts.
 function wearing(p,k){return !!(outfit(p)&(1<<armorKeys.indexOf(k)))&&armorKeys.includes(k)}
@@ -5009,7 +5156,7 @@ a[i]=c.slice();return true
 function restoreChests(w,from){
 w.chests={}
 for(let [s,a] of Object.entries(from||{})){
-if(!validBox(+s)||String(+s)!==s||!Array.isArray(a)||w.used[s]>w.t)continue
+if(!validBox(+s,w)||String(+s)!==s||!Array.isArray(a)||w.used[s]>w.t)continue
 let cells=cleanCells(a,'box')
 if(cells.some(Boolean)){w.chests[s]=cells;w.used[s]=-1}
 }
@@ -5034,7 +5181,7 @@ if(!central&&!o.road70){
 }
 const bag53=o.type49===3||o.type49===7
 if(!o.road70&&Math.random()<(bag53?.18:.08))a.push(['cash47',2+Math.floor(Math.random()*(bag53?9:6))])
-if(o.kind87==='farm')a.push(Math.random()<.4?[Math.random()<.5?'potato63':'corn63',1]:[Math.random()<.5?'corn50':'spud50',2])
+
 if(o.kind87==='barn')a.push([Math.random()<.5?'wood':'parts',2])
 if(o.tier87>=4&&Math.random()<(o.tier87===5?.26:.14)+(o.y>=12?.14:0))a.push(supply71(o.facility71,true))
 if(o.final72)prize72(a,o)
@@ -5257,7 +5404,7 @@ function migrate51(w,p){
  delete w.depot
  if(total)tell(p,'旧倉庫の物資をリュックへ移しました　× '+total)
 }
-function upgrade(w,p){if(!w.keep84?.includes("v86")){w.keep84=protect85(w,w.keep84||preserve84(w));terrainState.delete(w)}if(!w.keep84.includes('v87'))protect87(w);
+function upgrade(w,p){if(!w.keep84?.includes("v86")){w.keep84=protect85(w,w.keep84||preserve84(w));terrainState.delete(w)}if(!w.keep84.includes('v88'))retain88(w);if(!w.keep84.includes('v87'))protect87(w);
 if(!w.keep84){w.keep84=preserve84(w);terrainState.delete(w)}if(!w.keep72){w.keep72=preserve72(w);terrainState.delete(w)}if(!w.keep71){w.keep71=preserve70(w);terrainState.delete(w)}
  if(!Number.isFinite(w.offset70)){
   w.offset70=w.t;w.keep70=preserve70(w)
@@ -5449,7 +5596,7 @@ function gunshot81(w,p,r,work=false){
  soundAt(w,p,r,work?1.6:2.8)
  p.echo.local83=true;wakeNearby83(w,p,r,work)
  const x=Math.floor(p.x),z=Math.floor(p.z),level=Math.floor((p.y+.1)/4)
- const lot=level>=0&&level<7&&nearbyPlaces(x,z,state(w).keep84).find(a=>Math.abs(a.x-x)<=10&&Math.abs(a.z-z)<=10&&level<plan72(a.x,a.z,state(w).keep84).floors&&plan72(a.x,a.z,state(w).keep84).has(x,z,level))
+ const lot=level>=0&&level<7&&nearbyPlaces(x,z,state(w).keep84).find(a=>Math.abs(a.x-x)<=22&&Math.abs(a.z-z)<=22&&level<plan72(a.x,a.z,state(w).keep84).floors&&plan72(a.x,a.z,state(w).keep84).has(x,z,level))
  const plan=lot&&plan72(lot.x,lot.z,state(w).keep84)
  for(const g of w.mobs){
   if(g.hp<=0||g.raid||wild50(g)||g.hide72||Math.hypot(dist(p,g),.6*(p.y-g.y))>r*(g.kind===7?1.25:1))continue
@@ -5918,6 +6065,7 @@ if(p.vehicle&&!['dress','grid','drink','eat','med','band','cancel','closeBox'].i
 if(act==='use68')return use68(p,i)
 if(act==='catch67')return capture67(w,p)
 if(act==='pen67')return penAction67(w,p,i,rot)
+if(act==='farm63'&&i==='harvest88')return harvest88(w,p)
 if(act==='farm63'&&typeof i==='string')return farmAction63(w,p,i)
 if(act==='trade47')return trade47(w,p,i,rot)
 if(act==='hub46')return operate46(w,p,i,rot)
@@ -6068,7 +6216,7 @@ if(!(w.sleepCheck72>w.t)){
   return false
  })
 }
-seed50(w,ps)
+livestock88(w,ps);seed50(w,ps)
 if(w.t>=w.next){
  w.mobs=w.mobs.filter(g=>g.raid||core&&dist(g,core)<70||ps.some(a=>dist(a,g)<90))
  w.next=w.t+(night?21:clock(w).day===1?43:35)/Math.min(1.55,Math.sqrt(ps.length))/(1+.22*Math.max(0,...ps.map(p=>danger87(w,p))))
@@ -6238,7 +6386,7 @@ function trade47(w,p,i,q){
 
 
 
-return {district86,overRoad85,lane85,centre85,protect85,preserve84,cleanPins74,focus74,update74,bow73,bows73,arrow73,arrows73,getArrow73,roles73,plan72,preserve72,front71,preserve70,books69,goods68,manuals68,meds68,knows68,goods67,animals67,feed67,target67,near67,total67,gear66,report66,raining66,exposed66,crops65,farm63,seeds63,vessels63,plotText63,plotHit63,hand63,water63,junk58,yield58,names58,available57,sites56,ammo55,calib55,weapons55,auto55,shells55,food50,edible50,nutrition50,beasts50,wild50,nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
+return {retain88,crop88,district86,overRoad85,lane85,centre85,protect85,preserve84,cleanPins74,focus74,update74,bow73,bows73,arrow73,arrows73,getArrow73,roles73,plan72,preserve72,front71,preserve70,books69,goods68,manuals68,meds68,knows68,goods67,animals67,feed67,target67,near67,total67,gear66,report66,raining66,exposed66,crops65,farm63,seeds63,vessels63,plotText63,plotHit63,hand63,water63,junk58,yield58,names58,available57,sites56,ammo55,calib55,weapons55,auto55,shells55,food50,edible50,nutrition50,beasts50,wild50,nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
 })()
 
 const $=id=>document.getElementById(id),T=THREE
@@ -6519,9 +6667,9 @@ function dress72(w,p){
  let n=0,cache=AV.state(w)
  for(let {x:a,z:b} of AV.nearbyPlaces(p.x,p.z,AV.state(w).keep84)){
   let key=a+','+b
-  if(Math.abs(p.x-a)>32||Math.abs(p.z-b)>32||cache.keep71.has(key)||cache.keep72.has(key)||cache.keep70.has(key))continue
+  if(Math.abs(p.x-a)>44||Math.abs(p.z-b)>44||cache.keep71.has(key)||cache.keep72.has(key)||cache.keep70.has(key))continue
   for(const [x,z,corn] of AV.plan72(a,b,cache.keep84).field87){
-   if(AV.voxel(w,x,-1,z)!==3||AV.voxel(w,x,0,z))continue
+   if(w.used['crop:'+x+','+z]>w.t||AV.voxel(w,x,-1,z)!==3||AV.voxel(w,x,0,z))continue
    const k='field87'+corn
    if(!baked72.has(k)){
     const h=new T.Group()
@@ -9744,7 +9892,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley87-'+c.toLowerCase()
+const inviteID=c=>'ashvalley88-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -10484,6 +10632,10 @@ safe.loot=AV.cleanLoot(w.loot);for(let a of safe.loot)safe.seq=Math.max(safe.seq
  if(!Number.isFinite(w.offset70))for(let o of safe.parts)if(o.lock46>w.t)o.lock46=2*o.lock46-w.t
  safe.keep70=Array.isArray(w.keep70)?w.keep70:Number.isFinite(w.offset70)?[]:AV.preserve70(w)
  safe.keep84=AV.protect85(w,Array.isArray(w.keep84)?w.keep84:AV.preserve84(w));
+if(!safe.keep84.includes('v88')){
+ const tmp={...w,keep84:safe.keep84}
+ AV.retain88(tmp);safe.keep84=tmp.keep84
+}
 safe.keep72=Array.isArray(w.keep72)?w.keep72:AV.preserve72(w)
  safe.keep71=Array.isArray(w.keep71)?w.keep71:AV.preserve70(w)
  safe.market47=w.market47;safe.tier46=w.tier46;safe.given45=!!w.given45;safe.guard45=w.guard45||0;safe.prizes45=Array.isArray(w.prizes45)?w.prizes45:[];AV.restoreBlocks(safe,w.blocks);AV.restore44(safe,w);AV.restoreWear(safe,w.fractures);safe.settled34=!!w.settled34;safe.keep34=Array.isArray(w.keep34)?w.keep34.filter(Number.isSafeInteger).slice(0,5000):undefined;safe.settled33=!!w.settled33;safe.edition=w.edition===7?7:6;safe.nextPulse=w.nextPulse;AV.restoreChests(safe,w.chests)
@@ -12470,6 +12622,7 @@ if(['use','reload','remove'].includes(k)){
 if(k==='use'){
 if(AV.doorAt(world,{...me,yaw,pitch}))return send('use')
 let machine=stationFocus();if(machine&&machine.id!=='plot63')return atStation(machine)
+if(AV.crop88(world,{...me,yaw,pitch}))return send('farm63','harvest88')
 const fieldHit=AV.solidHit(world,{...me,yaw,pitch},4)
 if(fieldHit?.t===24&&AV.plotHit63(world,{...me,yaw,pitch}))return send('farm63',held())
 if(fieldHit?.t===1&&fieldHit.ny===1)return send('farm63','grass')
@@ -12541,8 +12694,8 @@ function drawWide85(a,w,p){
   for(let i=0;i<5;i++)for(let j=0;j<5;j++)for(let o of AV.nearbyPlaces(x0+84+168*i,z0+84+168*j,s.keep84))lots.set(o.x+','+o.z,o)
   for(const o of lots.values()){
    const x=(o.x-x0)/2,z=(o.z-z0)/2
-   ctx.fillStyle='#192b31';ctx.fillRect(x-4,z-4,9,9)
-   ctx.fillStyle=o.cabin86?'#e0ab72':'#aeab99';ctx.fillRect(x-3,z-3,6.5,6)
+   ctx.fillStyle='#192b31';ctx.fillRect(x-(o.w88||8)/2,z-(o.d88||8)/2,(o.w88||8)+1,(o.d88||8)+1)
+   ctx.fillStyle=o.cabin86?'#e0ab72':'#aeab99';ctx.fillRect(x-(o.w88||8)/2+1,z-(o.d88||8)/2+1,(o.w88||8)-1,(o.d88||8)-1)
   }
   overview85={w,x:x0,z:z0,tile,lots}
  }
@@ -12861,10 +13014,10 @@ function floor72(p){
  let k=(x>>4)+','+(z>>4)
  if(s.roomKey72!==k){
   s.roomKey72=k
-  s.local72=AV.nearbyPlaces(x,z,s.keep84).filter(o=>Math.abs(x-o.x)<27&&Math.abs(z-o.z)<27)
+  s.local72=AV.nearbyPlaces(x,z,s.keep84).filter(o=>Math.abs(x-o.x)<39&&Math.abs(z-o.z)<39)
  }
  for(let o of s.local72){
-  if(Math.abs(x-o.x)>9||Math.abs(z-o.z)>9)continue
+  if(Math.abs(x-o.x)>21||Math.abs(z-o.z)>21)continue
   const key=o.x+','+o.z
   if(s.keep70.has(key)||s.keep71.has(key)||s.keep72.has(key))continue
   const a=AV.plan72(o.x,o.z,s.keep84),l=Math.floor((p.y+.008)/4)
@@ -12873,7 +13026,7 @@ function floor72(p){
 }
 function roomMap72(ctx,room){
  const {a,l}=room,y=4*l
- for(let x=a.a-9;x<=a.a+9;x++)for(let z=a.b-9;z<=a.b+9;z++){
+ for(let x=a.a-a.radius88;x<=a.a+a.radius88;x++)for(let z=a.b-a.radius88;z<=a.b+a.radius88;z++){
   if(!a.has(x,z,l)&&!a.sample(x,z,y)&&!a.sample(x,z,y+3))continue
   const t=AV.voxel(world,x,y+1,z)
   ctx.fillStyle=t>=26&&t<250?((t-26)&2?'#75cbb1':'#eb9962'):t===9?'#7a9fa5':t?'#bdc3ae':'#243334'
@@ -12967,6 +13120,7 @@ if(me.vehicle&&vehicle){
 $('aim').style.visibility=me.vehicle?'hidden':''
 
 let door=!p.vehicle&&AV.doorAt(w,{...p,yaw,pitch});if(door)hint=cap('use')+(door.open?' 閉める':' 開ける')+' ／ 長押しで整備　'+(door.iron?'鉄補強ドア':'木製ドア')+'　耐久 '+door.hp+' / '+door.max
+const crop88=!door&&AV.crop88(w,{...p,yaw,pitch});if(crop88)hint=cap('use')+' '+crop88.name+' を収穫'
 let pickup=AV.lootFocus(w,{...p,yaw,pitch})
 if(pickup){
  let [k,n,t,hp]=pickup.c
