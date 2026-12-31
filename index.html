@@ -988,7 +988,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.03 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.04 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -4450,7 +4450,7 @@ function reserve41(p,j,r,n,boxes){
    j.water103=[]
    let need=cost*n
    for(const o of [null,...boxes]){
-    for(const k of ['water102','drink']){
+    for(const k of ['water102','jarWater104','drink']){
      let before=need
      if(!o){let a=Math.min(need,p[k]||0);p[k]-=a;need-=a}
      else for(let i=0;i<o.cells.length&&need;i++){
@@ -4458,7 +4458,7 @@ function reserve41(p,j,r,n,boxes){
       let a=Math.min(c[1],need);need-=a;c[1]-=a;if(!c[1])o.cells[i]=null
      }
      if(o&&before>need)ledger.push([materials.indexOf(k),o.i,before-need])
-     while(before-->need)j.water103.push(+(k==='water102'))
+     for(let a=need;a<before;a++)j.water103.push(k==='jarWater104'?2:+(k==='water102'))
     }
     if(!need)break
    }
@@ -4492,7 +4492,8 @@ function refund41(w,p,j){
  // Reservations consume bag and nearby sources in order. Return the unused tail.
  const rest=r.cost.map(v=>v*left)
  if(j.water103){
-  const cups=j.water103.slice(-rest[waterIndex103]).filter(Boolean).length
+  const tail=j.water103.slice(-rest[waterIndex103]),cups=tail.filter(x=>x===1).length
+  rest[jarIndex104]=tail.filter(x=>x===2).length;rest[waterIndex103]-=rest[jarIndex104]
   rest[waterIndex103]-=cups;rest[cupIndex103]=cups
  }
  if(r.empty63==='pail63'&&!j.jars103)rest[materials.indexOf('jar63')]=0
@@ -4522,7 +4523,7 @@ function limit40(p,r,o,stock={}){if(!knows68(p,r))return 0;
  if(r.retired98||r.input58||r.gear58||r.station&&o?.id!==r.station||(o?.jobs||p.jobs).length>=5)return 0
  let max=99
  if(r.tool&&!o)max=40-heldCount40(p,r.tool)-pending40(p,r.tool)
- return Math.max(0,Math.min(max,...r.cost.map((v,i)=>v?Math.floor((p[materials[i]]+(stock[materials[i]]||0)+(i===waterIndex103?p.water102+(stock.water102||0):0))/v):99)))
+ return Math.max(0,Math.min(max,...r.cost.map((v,i)=>v?Math.floor((p[materials[i]]+(stock[materials[i]]||0)+(i===waterIndex103?p.water102+(stock.water102||0)+p.jarWater104+(stock.jarWater104||0):0))/v):99)))
 }
 function setup40(o,restore=false){
  if(!machine40(o))return
@@ -4690,8 +4691,8 @@ return list.slice(0,5).filter(a=>a&&Number.isInteger(a.i)&&recipes[a.i]&&Number.
  let {i,end,device,token,owner,bases,rest}=j;if(recipes[i].cup101)i=cupRecipe102
  let total=Number.isInteger(j.total)?clamp(j.total,1,99):1,left=Number.isInteger(j.left)?clamp(j.left,1,total):1
  let sec=Number.isFinite(j.sec)&&j.sec>0?j.sec:recipes[i].seconds
- let sources41=Array.isArray(j.sources41)?j.sources41.filter(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isSafeInteger)&&(recipes[i].cost[a[0]]>0||a[0]===cupIndex103&&recipes[i].cost[waterIndex103]>0)&&a[2]>0):undefined
- return {i,end,token,owner,total,left,sec,sources41,jars103:!!j.jars103,water103:Array.isArray(j.water103)&&j.water103.length===total*recipes[i].cost[waterIndex103]?j.water103.map(x=>+(x===1)):undefined,from42:j.from42,...(Number.isSafeInteger(device)?{device}:{}),...(Array.isArray(bases)?{bases}:{}),...(Number.isFinite(rest)?{rest}:{})}
+ let sources41=Array.isArray(j.sources41)?j.sources41.filter(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isSafeInteger)&&(recipes[i].cost[a[0]]>0||(a[0]===cupIndex103||a[0]===jarIndex104)&&recipes[i].cost[waterIndex103]>0)&&a[2]>0):undefined
+ return {i,end,token,owner,total,left,sec,sources41,jars103:!!j.jars103,water103:Array.isArray(j.water103)&&j.water103.length===total*recipes[i].cost[waterIndex103]?j.water103.map(x=>x===2?2:+(x===1)):undefined,from42:j.from42,...(Number.isSafeInteger(device)?{device}:{}),...(Array.isArray(bases)?{bases}:{}),...(Number.isFinite(rest)?{rest}:{})}
 })
 }
 const legacy=['helmet','gloves','boots']
@@ -4913,7 +4914,7 @@ function install63(){
  materials.push(...Object.keys(crops65))
  for(let [k,[food,name]] of Object.entries(seeds63))add(k,{[food]:1},{label:name+'の種取り',qty:2})
 }
-const hand63=k=>k==='water102'?false:k==='fert66'||Object.hasOwn(farm63,k)&&k!=='plot63'
+const hand63=k=>k==='jarWater104'||k==='water102'?false:k==='fert66'||Object.hasOwn(farm63,k)&&k!=='plot63'
 function water63(w,p){
  let x=Math.floor(p.x),z=Math.floor(p.z)
  if(wet(p)&&!voxel(w,x,-1,z)&&p.pitch<-.2)return true
@@ -4971,8 +4972,8 @@ function farmAction63(w,p,k){
   p.fert66--;o.fed66=true;o.ripe63=w.t+(o.ripe63-w.t)*.7
   return tell(p,'施肥完了　残り '+growTime64(o.ripe63-w.t))
  }
- if(!o.wet63&&(k==='murk63'||k==='mud63'||cups101[k]?.dirty)&&p[k]>0){
-  p[k]--;if(cups101[k]){p.cup101x5++}else p[k==='murk63'?'jar63':'pail63']++
+ if(!o.wet63&&(k==='murk63'||k==='dirtyBottle104'||k==='mud63'||cups101[k]?.dirty)&&p[k]>0){
+  p[k]--;if(cups101[k]){p.cup101x5++}else p[k==='murk63'?'jar63':k==='dirtyBottle104'?'bottle104':'pail63']++
   o.wet63=true;o.ripe63=w.t+(o.ripe63-w.t)*(k==='mud63'?.4:.65)
   return tell(p,'水やり完了　残り '+growTime64(o.ripe63-w.t))
  }
@@ -5647,20 +5648,29 @@ recipes.push({id:empty101[4],label:'木のコップ',category:'生活',cost:[2],
 const cupKey102=k=>typeof k==='string'&&/^(cup|dirty)101x[1-4]$/.test(k)?k.slice(0,-1)+'5':k
 cups101.water102={clean:true}
 farm63.water102=['浄水入り木のコップ','水分 +24。飲用・クラフト後は空の木のコップに戻ります。']
-materials.push('water102','jar63')
+Object.assign(farm63,{
+ jarWater104:['瓶に入った浄水','水分 +48。飲用・クラフト後は空き瓶に戻ります。'],
+ bottle104:['空のボトル','ボトルに入った浄水を飲むと残ります。川や雨水タンクで採水できます。'],
+ dirtyBottle104:['ボトルに入った汚水','キャンプファイヤーで煮沸するか、畑に水やりできます。']
+})
+vessels63.bottle104=['dirtyBottle104',1,'空のボトル']
+for(const k of ['jarWater104','bottle104','dirtyBottle104']){fieldItems.push(k);cargo.push(k)}
+materials.push('water102','jar63','jarWater104','dirtyBottle104')
+const jarIndex104=materials.indexOf('jarWater104')
 const waterIndex103=materials.indexOf('drink'),cupIndex103=materials.indexOf('water102')
 for(const r of recipes)if(r.empty63){
- if(r.empty63==='jar63')r.desc='ボトルに入った浄水 ×1。飲用・クラフト後に空き瓶が戻ります。'
+ r.id='jarWater104';if(r.empty63==='jar63')r.desc='瓶に入った浄水 ×1。飲用・クラフト後に空き瓶が戻ります。'
  else{r.cost=materials.map((k,i)=>k==='jar63'?3:r.cost[i]||0);r.desc='空き瓶3個に浄水を詰め、空バケツを返します。'}
 }
 function returns103(j,r){
  let count=r.cost[waterIndex103]||0,start=(j.total-j.left)*count
- let cups=j.water103?.slice(start,start+count).filter(Boolean).length||0
- return [['cup101x5',cups],['jar63',count-cups],['pail63',+(r.empty63==='pail63')]].filter(c=>c[1])
+ let group=j.water103?.slice(start,start+count)||[],cups=group.filter(x=>x===1).length,jars=group.filter(x=>x===2).length
+ return [['cup101x5',cups],['jar63',jars],['bottle104',count-cups-jars],['pail63',+(r.empty63==='pail63')]].filter(c=>c[1])
 }
 fieldItems.push('water102');cargo.push('water102')
 const cupRecipe102=recipes.length+4
 filled101.forEach((k,i)=>recipes.push({id:'water102',retired98:i!==4,label:'汚水の煮沸・木のコップ',desc:'浄水入り木のコップ ×1。水分 +24。飲むと空のコップに戻ります。',category:'料理',station:'camp50',qty:1,seconds:4,cup101:k,cost:materials.map(a=>+(a===k))}))
+recipes.push({id:'drink',label:'汚水の煮沸・ボトル',desc:'ボトルに入った浄水 ×1。飲用・クラフト後に空のボトルが戻ります。',category:'料理',station:'camp50',qty:1,seconds:4,empty63:'bottle104',cost:materials.map(k=>+(k==='dirtyBottle104'))})
 const packKeys=['cash47',...fieldItems,...newArms,'oldhelmet','oldgloves','oldboots','leather','helmet','gloves','boots','chest','gun','club','pick','axe','shovel','stock','med','band','cure','tin','drink','meal','wood','metal','cloth','herb','wall','low','trap','gate','kit','vest','stone','steel','ore','forge','bench','parts','engine','tire','gas','bike','moto','wrench',...builds]
 const size={bag:Math.max(56,Math.ceil(packKeys.length/8)*8),box:18,trunk:24}
 const amount=(p,k)=>equipment.includes(k)?Number(owned(p,k)):k==='vest'?Number(p.vest>0):Number.isSafeInteger(p[k])&&p[k]>0?p[k]:0
@@ -6815,12 +6825,17 @@ if(act==='crouch'||act==='prone'){
 }
 if(act==='skill'&&['power','fitness','engineer'].includes(i)&&p.points>0&&p[i]<5){p.points--;p[i]++;return}
 if(act==='band'&&p.band>0&&(p.bleed||p.hp<100)){p.band--;p.bleed=0;p.hp=Math.min(100,p.hp+8);return tell(p,'包帯を使用')}
+if(act==='jarWater104'&&p.jarWater104>0){
+ if(p.water>=100)return tell(p,'水分は満タンです')
+ p.jarWater104--;p.jar63++;p.water=Math.min(100,p.water+48);reconcile(p,'bag')
+ return tell(p,'水分を補給　空き瓶を回収')
+}
 if(act==='water102'&&p.water102>0){
  if(p.water>=100)return tell(p,'水分は満タンです')
  p.water102--;p.cup101x5++;p.water=Math.min(100,p.water+24);reconcile(p,'bag')
  return tell(p,'水分を補給　木のコップを回収')
 }
-if(act==='drink'&&p.drink>0&&p.water<100){p.drink--;p.jar63++;p.water=Math.min(100,p.water+48);reconcile(p,'bag');return tell(p,'水分を補給　空き瓶を回収')}
+if(act==='drink'&&p.drink>0&&p.water<100){p.drink--;p.bottle104++;p.water=Math.min(100,p.water+48);reconcile(p,'bag');return tell(p,'水分を補給　空のボトルを回収')}
 if(act==='cure'&&p.cure>0&&p.infection){p.infection=0;p.cure--;return tell(p,'感染を治療')}
 if(typeof act==='string'&&edible50(act))return eat50(w,p,act)
 if(act==='meal'&&p.meal>0&&(p.food<100||p.water<100||p.hp<100)){p.meal--;p.food=Math.min(100,p.food+65);p.water=Math.min(100,p.water+20);p.hp=Math.min(100,p.hp+20);return tell(p,'シチューを食べた')}
@@ -10407,7 +10422,7 @@ for(let r of AV.recipes.filter(r=>r.max)){
 for(let k of Object.keys(AV.farm63)){
  if(k==='plot63')continue
  let g=group(hands);models.set(k,g)
- let jar=k==='jar63'||k==='murk63',dirty=k==='murk63'||k==='mud63'
+ let jar=k==='jar63'||k==='murk63',dirty=k==='murk63'||k==='dirtyBottle104'||k==='mud63'
  if(AV.cups101[k]){
   for(let i=0;i<12;i++){
    let a=i*Math.PI/6
@@ -10420,6 +10435,10 @@ for(let k of Object.keys(AV.farm63)){
  }else if(AV.seeds63[k]){
   box(0,0,0,.115,.151,.035,0xcfaa72,g);box(0,.054,0,.119,.019,.04,0x638449,g)
   box(0,-.008,.019,.061,.064,.009,AV.seeds63[k][3],g)
+ }else if(k==='bottle104'||k==='dirtyBottle104'){
+  for(const [y,r,h,col] of [[0,.054,.18,dirty?0x96724a:0xaddcec],[.104,.03,.03,0xaddcec],[.13,.034,.022,0x237bc2],[0,.056,.044,0xf3faff]]){
+   const m=new T.Mesh(new T.CylinderGeometry(r,r,h,12),mat(col));m.position.y=y;g.add(m)
+  }
  }else if(jar){
   box(0,0,0,.108,.142,.106,dirty?0x93734d:0x94caca,g)
   box(0,.086,0,.067,.042,.069,0xbfded8,g);box(0,.11,0,.077,.017,.078,0x604829,g)
@@ -10987,7 +11006,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley103-'+c.toLowerCase()
+const inviteID=c=>'ashvalley104-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -12590,9 +12609,10 @@ if(AV.goods68[k]){
  return `<svg class="lootIcon" viewBox="0 0 64 64"><path d="M44 20Q70 15 53 39L43 42" fill="none" stroke="#ad7442" stroke-width="6"/><path d="M7 14L12 49Q28 57 44 49L49 14Z" fill="#b8763c" stroke="#4d291a" stroke-width="3"/><path d="M15 18L18 48M29 20V50M41 18L38 49" stroke="#75411f" stroke-width="3"/><ellipse cx="28" cy="14" rx="21" ry="9" fill="${k==='water102'?'#55d1ff':dirty?'#939142':'#55341f'}" stroke="#efbd77" stroke-width="4"/></svg>`
 }
 if(AV.farm63[k]){
- const seed=AV.seeds63[k],jar=k==='jar63'||k==='murk63',dirty=k==='murk63'||k==='mud63'
+ if(k==='bottle104'||k==='dirtyBottle104')return '<svg class="lootIcon" viewBox="0 0 64 64"><path fill="#b6ebfb" stroke="#194261" stroke-width="3" d="M24 9H40V16L47 24V55Q47 60 42 60H22Q17 60 17 55V24L24 16Z"/><path fill="'+(k==='dirtyBottle104'?'#947035':'#e1f6ff')+'" d="M20 28H44V56H20Z"/><path fill="#2679bb" d="M22 3H42V12H22ZM18 33H46V45H18Z"/><path stroke="#fff" stroke-width="3" d="M24 23V51"/></svg>'
+ const seed=AV.seeds63[k],jar=k==='jarWater104'||k==='jar63'||k==='murk63',dirty=k==='murk63'||k==='dirtyBottle104'||k==='mud63'
  const shape=seed?'<path fill="#dcb984" d="M11 6H53V58H11Z"/><path fill="#6c9045" d="M11 6H53V16H11Z"/><ellipse cx="32" cy="36" rx="12" ry="14" fill="#'+seed[3].toString(16)+'"/>':k==='plot63'?'<path fill="#ae7642" d="M3 29L36 17L61 28V45L29 58L3 45Z"/><path fill="#604129" d="M6 30L36 19L57 29L29 42Z"/><path fill="#8bd352" d="M30 34Q5 12 28 17L31 23Q49 0 48 16Z"/>':jar?'<path fill="#b3dee4" d="M22 6H42V19L49 26V56H15V26L22 19Z"/><path fill="#855137" d="M20 4H44V12H20Z"/>':'<path fill="none" d="M9 25Q32 -13 55 25"/><path fill="#889ba4" d="M6 23H58L50 55H14Z"/>'
- return '<svg class="lootIcon" viewBox="0 0 64 64"><g stroke="#203035" stroke-width="3">'+shape+(dirty?'<path fill="#986a35" d="M18 33H46V53H18Z"/>':'')+'</g></svg>'
+ return '<svg class="lootIcon" viewBox="0 0 64 64"><g stroke="#203035" stroke-width="3">'+shape+(k==='jarWater104'?'<path fill="#3dc8ff" d="M18 33H46V53H18Z"/>':dirty?'<path fill="#986a35" d="M18 33H46V53H18Z"/>':'')+'</g></svg>'
  }if(AV.junk58[k]||k==='mill58')return junkIcon58(k)
  if(k==='bed56')return '<svg class="lootIcon" viewBox="0 0 64 64"><g transform="rotate(27 32 32)"><rect x="16" y="4" width="32" height="56" rx="9" fill="#79925d" stroke="#263c31" stroke-width="3"/><rect x="20" y="8" width="24" height="11" rx="4" fill="#efe3bd"/><path d="M18 24H46M18 32H46M18 40H46M18 48H46M41 21V55" stroke="#40573e" stroke-width="2"/></g></svg>'
  if(AV.ammo55[k]){
@@ -12631,10 +12651,10 @@ for(let [k,[name]] of Object.entries(AV.food50))goods[k]=[name,AV.nutrition50(k)
 goods.slab70=['木製ハーフブロック','高さ0.5 m。1段の手前に設置して階段にできます。'];Object.assign(goods,AV.farm63,AV.gear66,AV.goods67,AV.goods68)
 goods.mill58=['分解機','設置して雑貨・余った装備を基本素材に分解。']
 for(let [k,d] of Object.entries(AV.junk58))goods[k]=[d.name,'分解　'+AV.names58[d.out]+' ×'+d.qty+'　／　売却 ₵'+d.sell+(d.use?'　／　再利用　'+d.use:'')]
-goods.drink[1]='水分 +48。飲用・クラフト後は空き瓶に戻ります。'
+goods.drink[1]='水分 +48。飲用・クラフト後は空のボトルに戻ります。'
 for(const r of AV.recipes)if(AV.lights100[r.id])goods[r.id]=[r.label,r.desc]
 goods.camp50=['キャンプファイヤー','設置して料理を予約。燃料欄に木材・石炭・ガソリンを投入。']
-const usable={water102:'water102',...Object.fromEntries([...Object.keys(AV.meds68),...Object.keys(AV.manuals68)].map(k=>[k,'use68'])),...Object.fromEntries(Object.keys(AV.food50).filter(AV.edible50).map(k=>[k,k])),tin:'eat',drink:'drink',med:'med',band:'band',cure:'cure',meal:'meal',kit:'kit'}
+const usable={jarWater104:'jarWater104',water102:'water102',...Object.fromEntries([...Object.keys(AV.meds68),...Object.keys(AV.manuals68)].map(k=>[k,'use68'])),...Object.fromEntries(Object.keys(AV.food50).filter(AV.edible50).map(k=>[k,k])),tin:'eat',drink:'drink',med:'med',band:'band',cure:'cure',meal:'meal',kit:'kit'}
 const stockBelt=['axe','pick','shovel','club','gun','timber','band','drink']
 const previousBelt=['gun','club','tin','drink','band','med','wall','trap']
 let slot=0,packTab='bag',focusItem='axe',recipe=AV.recipes.findIndex(r=>r.tool==='axe'&&r.tier===1),filter='全て',drawn='',uiAt=0
@@ -12976,7 +12996,7 @@ function gearDetails(c){
 function recFor(k,t=AV.grade(me,k)){
  if(k==='water102')return AV.recipes.findIndex(r=>r.cup101&&!r.retired98)
  if(AV.cups101[k])return AV.recipes.findIndex(r=>AV.cups101[k].dirty?r.cup101===k:r.id===AV.empty101[4])
- if(k==='murk63'||k==='mud63')return AV.recipes.findIndex(r=>r.empty63&&r.cost[AV.materials.indexOf(k)])
+ if(k==='murk63'||k==='dirtyBottle104'||k==='mud63')return AV.recipes.findIndex(r=>r.empty63&&r.cost[AV.materials.indexOf(k)])
  if(AV.mineral43[k]&&!AV.mineral43[k].bar)return AV.recipes.findIndex(r=>r.ore43&&r.cost[AV.materials.indexOf(k)]>0)
  if(!isEquipment(k))return AV.recipes.findIndex(r=>AV.junk58[k]?r.category==='再利用'&&r.cost[AV.materials.indexOf(k)]>0:!r.gear58&&!r.input58&&r.id===k)
  return AV.recipes.findIndex(r=>r.tool===k&&r.tier===t)
@@ -13019,7 +13039,7 @@ function atStation(o){if(AV.lights100[o.id])return send('light100',o.i);if(o.id=
  let candidates=AV.recipes.map((r,i)=>({r,i})).filter(a=>a.r.station===o.id)
  recipe=forge?AV.recipes.findIndex(t=>t.id==='metal'):(candidates.find(a=>maximum(a.r))||candidates.find(a=>a.r.tool&&!AV.gearState(me,a.r))||candidates.find(a=>a.r.tool==='axe')||candidates[0]).i
  if(o.id==='camp50'){
- const first=AV.filled101.find(k=>me[k]>0)||(me.murk63?'murk63':me.mud63?'mud63':me.venison50?'venison50':'')
+ const first=AV.filled101.find(k=>me[k]>0)||(me.dirtyBottle104?'dirtyBottle104':me.murk63?'murk63':me.mud63?'mud63':me.venison50?'venison50':'')
  const preferred=candidates.find(({r})=>first&&r.cost[AV.materials.indexOf(first)]&&(r.empty63||r.cup101||r.id==='steak50'))
  if(preferred)recipe=preferred.i
 }
@@ -13060,7 +13080,7 @@ const externalZone=()=>['box','trunk'].includes(packTab)?packTab:''
 const emptyBox=()=>Array(18).fill(null)
 const zoneCells=z=>z==='trunk'?currentTrunk()?.cells||[]:z==='box'?world.chests?.[boxIndex]||emptyBox():me.cells
 const canReach=()=>packTab==='trunk'?AV.canLoad(world,me,currentTrunk())&&(!lan||currentTrunk()?.fetched):packTab!=='box'||!!world.chests?.[boxIndex]
-const itemKind=k=>AV.menu90[k]?.slot==='drink'||k==='drink'||k==='water102'?'飲み物':AV.bow73(k)?'弓':AV.arrow73(k)?'矢':AV.manuals68[k]?'レシピ':AV.meds68[k]?'医療':k==='smith68'?'設備':AV.goods67[k]?'飼育':AV.gear66[k]?(k==='tank66'||k==='spray66'?'設備':'農業'):AV.farm63[k]?'農業・採水':AV.junk58[k]?'雑貨':k==='mill58'?'設備':k==='bed56'?'建築':AV.ammo55[k]?'弾薬':k==='cash47'?'通貨':k==='camp50'?'設備':AV.food50[k]?'食料・飲料':k==='hub'?'設備':AV.mineral43[k]?AV.mineral43[k].bar?'精錬素材':'鉱物':AV.fitItems[k]?'銃パーツ':AV.newArms.includes(k)?'装備':AV.armorKeys.includes(k)?'防具':AV.throwable(k)?'投擲':AV.fieldItems.includes(k)?'防衛':k==='leather'?'素材':['engine','parts','tire','gas'].includes(k)?'素材':AV.transports.includes(k)?'乗り物':AV.machines.includes(k)?'設備':['axe','shovel','pick'].includes(k)?'道具':['gun','club','stock','vest'].includes(k)?'装備':['tin','drink','meal','cure','band','med'].includes(k)?'生活':['wood','metal','herb','cloth','stone','steel','ore','tire','parts','engine','leather'].includes(k)?'素材':'建築'
+const itemKind=k=>AV.menu90[k]?.slot==='drink'||k==='drink'||k==='jarWater104'||k==='water102'?'飲み物':AV.bow73(k)?'弓':AV.arrow73(k)?'矢':AV.manuals68[k]?'レシピ':AV.meds68[k]?'医療':k==='smith68'?'設備':AV.goods67[k]?'飼育':AV.gear66[k]?(k==='tank66'||k==='spray66'?'設備':'農業'):AV.farm63[k]?'農業・採水':AV.junk58[k]?'雑貨':k==='mill58'?'設備':k==='bed56'?'建築':AV.ammo55[k]?'弾薬':k==='cash47'?'通貨':k==='camp50'?'設備':AV.food50[k]?'食料・飲料':k==='hub'?'設備':AV.mineral43[k]?AV.mineral43[k].bar?'精錬素材':'鉱物':AV.fitItems[k]?'銃パーツ':AV.newArms.includes(k)?'装備':AV.armorKeys.includes(k)?'防具':AV.throwable(k)?'投擲':AV.fieldItems.includes(k)?'防衛':k==='leather'?'素材':['engine','parts','tire','gas'].includes(k)?'素材':AV.transports.includes(k)?'乗り物':AV.machines.includes(k)?'設備':['axe','shovel','pick'].includes(k)?'道具':['gun','club','stock','vest'].includes(k)?'装備':['tin','drink','meal','cure','band','med'].includes(k)?'生活':['wood','metal','herb','cloth','stone','steel','ore','tire','parts','engine','leather'].includes(k)?'素材':'建築'
 const itemShade=k=>['med','band','cure'].includes(k)?'salmon':itemKind(k)==='生活'?'aqua':itemKind(k)==='素材'?'wheat':itemKind(k)==='装備'?'ice':'sand'
 const itemGlyph=(k,t)=>icon(k==='bat'?'club':k,t)
 const capacity=a=>a.filter(Boolean).length+' / '+a.length
@@ -13106,7 +13126,7 @@ if(AV.menu90[k]){
 }
 let data=AV.throwable(k)?[['範囲',AV.projectiles[k][3]+' m'],['作動','着弾時']]:r?.max?[['耐久値',r.max],['高さ',r.h+' m']]:AV.builds.includes(k)&&k!=='door'?[['強度',AV.strength[AV.solids[AV.builds.indexOf(k)]]],['横支え',AV.span44(AV.solids[AV.builds.indexOf(k)])+' マス']]:[]
 return '<article class="itemInfo compact">'+itemHeading(k,itemKind(k),'所持 '+count(k))+'<p>'+desc+'</p>'+(data.length?attributes(data):'')+
- '<div class="specButtons">'+(isUse?'<button id="useItem" class="primary">'+(AV.manuals68[k]?me.gear.read68?.includes(k)?'習得済み':'読んで習得':AV.menu90[k]?.slot==='drink'||k==='drink'||k==='water102'?'飲む':usable[k]?'使う':'手に持つ')+'</button>':'')+
+ '<div class="specButtons">'+(isUse?'<button id="useItem" class="primary">'+(AV.manuals68[k]?me.gear.read68?.includes(k)?'習得済み':'読んで習得':AV.menu90[k]?.slot==='drink'||k==='drink'||k==='jarWater104'||k==='water102'?'飲む':usable[k]?'使う':'手に持つ')+'</button>':'')+
  (r?'<button id="findRecipe">レシピ</button>':'')+(n>=2?'<button id="halve">半分に分ける</button>':'')+'</div>'+(usable[k]&&k!=='kit'?'<div id="condition"></div>':'')+'</article>'
 }
 function vehicleRead(v){
@@ -13197,7 +13217,7 @@ function resources41(r){
  if(!supplyCache41.has(origin))supplyCache41.set(origin,AV.supply41(world,origin,lan))
  return supplyCache41.get(origin)
 }
-function available41(r,k){return me[k]+(resources41(r).stock[k]||0)+(k==='drink'?available41(r,'water102'):0)}
+function available41(r,k){return me[k]+(resources41(r).stock[k]||0)+(k==='drink'?available41(r,'water102')+available41(r,'jarWater104'):0)}
 function maximum(r){return me.vehicle?0:AV.limit40(me,r,local40(r.station),resources41(r).stock)}
 
 let trail96=[],material96=''
@@ -13218,10 +13238,10 @@ function place96(){
  }
  if(!material96)return
  const k=material96,r=AV.recipes[recipe],need=r.cost[AV.materials.indexOf(k)]*batchSize,have=available41(r,k)
- const ways=AV.recipes.flatMap((t,i)=>(t.id===k||k==='drink'&&t.id==='water102')&&cupVisible101(t)&&!t.gear58&&!t.input58&&i!==recipe?[`<button data-way96="${i}"><strong>${t.label}　×${t.qty||1}</strong><span>${AV.stationTitle[t.station]||'手作り'}　${maximum(t)?'製作可能':recipeStatus(t)} ›</span></button>`]:[])
+ const ways=AV.recipes.flatMap((t,i)=>(t.id===k||k==='drink'&&['water102','jarWater104'].includes(t.id))&&cupVisible101(t)&&!t.gear58&&!t.input58&&i!==recipe?[`<button data-way96="${i}"><strong>${t.label}　×${t.qty||1}</strong><span>${AV.stationTitle[t.station]||'手作り'}　${maximum(t)?'製作可能':recipeStatus(t)} ›</span></button>`]:[])
  const src={...sources96(),wood:'森の落ち枝を拾うか、斧で木を伐採します。',stone:'灰色の小石を拾うか、岩をつるはしで採掘します。',fruit50:'森の赤い実がついた茂みから収穫します。',herb:'草地に照準を合わせて採取します。木の伐採でも入手できます。',cloth:'草地で薬草を集めて布を編めます。',ore:'鉄鉱石を採掘するか、レンチで廃車を解体します。補給箱でも見つかります。',milk89:'飼育小屋で牛に餌を与えて回収します。',truffle89:'飼育小屋で豚に餌を3回与えて回収します。',egg89:'飼育小屋で鶏に餌を与えて回収します。',wool89:'飼育小屋で羊に餌を2回与えて回収します。',dung66:'動物の落とし物を拾うか、飼育小屋で餌を与えて集めます。',earth:'土や草地をショベルで掘ります。',coal:'石炭の鉱脈をつるはしで採掘します。'}[k]||(k.startsWith('attachment')?'探索で銃のパーツを探します。':'')
  pane.querySelectorAll(':scope > :not(#back96)').forEach(n=>n.remove())
- pane.insertAdjacentHTML('beforeend',`<div class="source96"><div class="recipeName"><div class="focusIcon">${icon(k)}</div><h2>${k==='drink'?'浄水（木のコップ・瓶）':titleOf(k)}</h2></div><p>必要 ${need}　／　使用可能 ${have}　<b>${need>have?'あと '+(need-have):'揃っています'}</b></p>${src?'<h3>入手方法</h3><p>'+src+'</p>':''}${ways.length?'<h3>作り方を開く</h3>'+ways.join(''):'<p>クラフトできない素材です。</p>'}</div>`)
+ pane.insertAdjacentHTML('beforeend',`<div class="source96"><div class="recipeName"><div class="focusIcon">${icon(k)}</div><h2>${k==='drink'?'浄水（木のコップ・瓶・ボトル）':titleOf(k)}</h2></div><p>必要 ${need}　／　使用可能 ${have}　<b>${need>have?'あと '+(need-have):'揃っています'}</b></p>${src?'<h3>入手方法</h3><p>'+src+'</p>':''}${ways.length?'<h3>作り方を開く</h3>'+ways.join(''):'<p>クラフトできない素材です。</p>'}</div>`)
 }
 function path96(i){
  if(i<0||!AV.recipes[i]||i===recipe)return
@@ -13246,7 +13266,7 @@ function queue96(){
 }
 
 
-function sources96(){return {...Object.fromEntries(AV.filled101.map(k=>[k,'木材2個で木のコップを作り、川の水面を狙って採水'])),dung66:'野生動物の落とし物・狩猟',...Object.fromEntries(Object.keys(AV.crops65).map(k=>[k,'草刈りで種 5% → 畑で栽培'])),murk63:'空き瓶で川から採水',mud63:'バケツで川から採水',earth:'草地・土を掘る',glass:'ガラスを回収・製作',...Object.fromEntries(Object.keys(AV.junk58).map(k=>[k,'棚・箱・カバン'])),venison50:'野生動物を狩る',spud50:'森の草地をショベルで掘る・食器棚・カバン',corn50:'食器棚・カバン',honey50:'食器棚・カバン',fruit50:'食器棚・カバン',beans50:'食器棚・カバン',drink:'木のコップ・瓶の浄水を共通で使用。完成時に容器を返却。',...Object.fromEntries(Object.entries(AV.mineral43).map(([k,v])=>[k,v.source])),leather:'廃車の解体・布と薬草',tire:'レンチでタイヤ解体',engine:'レンチで車体解体',parts:'レンチで廃車解体',ore:'鉄鉱石・廃車・補給箱',steel:'炉で鉄を精錬',stone:'岩・道路を採掘',wood:'木を採取',metal:'炉で精錬',herb:'木を採取',cloth:'廃車・補給箱',tin:'補給箱'}}
+function sources96(){return {...Object.fromEntries(AV.filled101.map(k=>[k,'木材2個で木のコップを作り、川の水面を狙って採水'])),dung66:'野生動物の落とし物・狩猟',...Object.fromEntries(Object.keys(AV.crops65).map(k=>[k,'草刈りで種 5% → 畑で栽培'])),dirtyBottle104:'空のボトルで川から採水',murk63:'空き瓶で川から採水',mud63:'バケツで川から採水',earth:'草地・土を掘る',glass:'ガラスを回収・製作',...Object.fromEntries(Object.keys(AV.junk58).map(k=>[k,'棚・箱・カバン'])),venison50:'野生動物を狩る',spud50:'森の草地をショベルで掘る・食器棚・カバン',corn50:'食器棚・カバン',honey50:'食器棚・カバン',fruit50:'食器棚・カバン',beans50:'食器棚・カバン',drink:'木のコップ・瓶・ボトルの浄水を共通で使用。完成時に容器を返却。',...Object.fromEntries(Object.entries(AV.mineral43).map(([k,v])=>[k,v.source])),leather:'廃車の解体・布と薬草',tire:'レンチでタイヤ解体',engine:'レンチで車体解体',parts:'レンチで廃車解体',ore:'鉄鉱石・廃車・補給箱',steel:'炉で鉄を精錬',stone:'岩・道路を採掘',wood:'木を採取',metal:'炉で精錬',herb:'木を採取',cloth:'廃車・補給箱',tin:'補給箱'}}
 function recipeHTML(){
  supplyCache41=new Map()
  try{return recipes41()}finally{supplyCache41=null}
@@ -13271,8 +13291,8 @@ if(!cost)return ''
 let k=AV.materials[i],need=cost*batchSize,have=available41(r,k)
 let out=resources41(r).outputs?.[k]||0,stored=have-me[k]-out
 let detail=have>me[k]?['手持ち '+me[k],stored?'箱 '+stored:'',out?'完成品 '+out:''].filter(Boolean).join(' ＋ '):sources[k]||'所持品・チェスト'
-if(k==='drink')detail='木のコップ '+available41(r,'water102')+' ／ 瓶 '+(have-available41(r,'water102'))+' ・ 完成時に容器返却'
-return '<button data-source96="'+k+'" class="ingredient"><span class="'+itemShade(k)+'">'+icon(k)+'</span><div>'+(k==='drink'?'浄水（木のコップ・瓶）':titleOf(k))+(['camp50','forge'].includes(r.station)&&k==='wood'?'（燃料）':'')+'<small>'+detail+'</small></div><strong>'+have+' / '+need+'</strong><b class="'+(have>=need?'ok':'lack')+'">'+(have>=need?'✓':'あと '+(need-have))+'</b></button>'
+if(k==='drink')detail='木のコップ '+available41(r,'water102')+' ／ 瓶 '+available41(r,'jarWater104')+' ／ ボトル '+(have-available41(r,'water102')-available41(r,'jarWater104'))
+return '<button data-source96="'+k+'" class="ingredient"><span class="'+itemShade(k)+'">'+icon(k)+'</span><div>'+(k==='drink'?'浄水（木のコップ・瓶・ボトル）':titleOf(k))+(['camp50','forge'].includes(r.station)&&k==='wood'?'（燃料）':'')+'<small>'+detail+'</small></div><strong>'+have+' / '+need+'</strong><b class="'+(have>=need?'ok':'lack')+'">'+(have>=need?'✓':'あと '+(need-have))+'</b></button>'
 }).join('')
 let why=recipeStatus(r)
 const boxes=resources41(r).boxes
@@ -13941,7 +13961,7 @@ if(AV.doorAt(world,{...me,yaw,pitch}))return send('use')
 let machine=stationFocus();if(machine&&machine.id!=='plot63')return atStation(machine)
 if(AV.gather97(world,{...me,yaw,pitch}))return send('farm63','forage97')
 const cup=AV.empty101.find(k=>me[k]>0)
-if((me.jar63>0||cup)&&AV.water63(world,{...me,yaw,pitch}))return send('farm63',me.jar63?'jar63':cup)
+if((me.jar63>0||me.bottle104>0||cup)&&AV.water63(world,{...me,yaw,pitch}))return send('farm63',me.jar63?'jar63':me.bottle104?'bottle104':cup)
 if(AV.crop88(world,{...me,yaw,pitch}))return send('farm63','harvest88')
 const fieldHit=AV.solidHit(world,{...me,yaw,pitch},4)
 if(fieldHit?.t===24&&AV.plotHit63(world,{...me,yaw,pitch}))return send('farm63',held())
@@ -14618,7 +14638,7 @@ let door=!p.vehicle&&AV.doorAt(w,{...p,yaw,pitch});if(door)hint=cap('use')+(door
 const crop88=!door&&AV.crop88(w,{...p,yaw,pitch});if(crop88)hint=cap('use')+' '+crop88.name+' を収穫'
 const found97=!door&&AV.gather97(w,{...p,yaw,pitch})
 if(found97)hint=cap('use')+' '+({wood:'落ち枝を拾う　木材 ×2',stone:'小石を拾う　石 ×2',fruit50:'野イチゴを摘む　×3'})[found97.k]
-else if(!p.vehicle&&!door&&AV.water63(w,{...p,yaw,pitch})){const vessel=AV.vessels63[held()]?held():me.jar63?'jar63':AV.empty101.find(k=>me[k]>0)
+else if(!p.vehicle&&!door&&AV.water63(w,{...p,yaw,pitch})){const vessel=AV.vessels63[held()]?held():me.jar63?'jar63':me.bottle104?'bottle104':AV.empty101.find(k=>me[k]>0)
 hint=vessel?cap('use')+' '+AV.vessels63[vessel][2]+'で川の水をくむ':'木材2個で木のコップを作って採水'} 
 let pickup=AV.lootFocus(w,{...p,yaw,pitch})
 if(pickup){
