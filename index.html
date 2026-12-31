@@ -629,7 +629,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.77 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.78 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -4850,6 +4850,16 @@ let regen=(1+.12*perkCount(p,8))*(11+2*p.fitness)*(p.food<20||p.water<20?.42:1)*
 p.st=clamp(p.st+d*(run?-18:!p.vy?regen:0),0,100);if(!p.st)p.tired=true
 gravity(w,p,d)
 let vx=(x*Math.cos(a)+z*Math.sin(a))*v,vz=(z*Math.cos(a)-x*Math.sin(a))*v
+// Check the next tread at foot height, including the transition from a slab onto a full block.
+if(l&&!p.vy&&!p.prone&&v>0){
+ const len=Math.hypot(vx,vz)
+ const step=voxelBlock(w,p.x+vx/len*.99,p.y,p.z+vz/len*.99,.34,.51)
+ if(step&&Math.abs(step.y+step.h-p.y-.5)<.01){
+  const pace=Math.min(1,(run?3.125:2.5)*d/len)
+  vx*=pace;vz*=pace
+ }
+}
+
 if(l&&!p.vy){
  const h=p.prone?.77:p.crouch?1.24:1.86
  climb70(w,p,p.x+vx,p.z+vz,voxelBlock(w,p.x+vx,p.y,p.z+vz,.34,h),.34,h)
@@ -8665,25 +8675,27 @@ for(let i=-3;i<=3;i++){
 const ghost=new T.Mesh(cube,new T.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false}));S.add(ghost)
 
 
-let stair77
-function cameraRise77(w,p,menu,sec){
- if(menu||p.vehicle||p.hp<=0){stair77=null;return 0}
- let s=stair77
+let stair78
+function cameraRise78(w,p,menu,sec){
+ if(menu||p.vehicle||p.hp<=0){stair78=null;return 0}
+ let s=stair78
  if(!s||s.w!==w||s.id!==p.id||Math.hypot(p.x-s.x,p.z-s.z)>2||sec-s.sec>1){
-  stair77={w,id:p.id,x:p.x,z:p.z,y:p.y,sec,lag:0,v:0}
+  stair78={w,id:p.id,x:p.x,z:p.z,y:p.y,sec,steps:[],bob:1}
   return 0
  }
- const dy=p.y-s.y,dt=AV.clamp(sec-s.sec,0,.05)
+ const dy=p.y-s.y,dt=AV.clamp(sec-s.sec,0,.08)
  Object.assign(s,{x:p.x,z:p.z,y:p.y,sec})
- if(dy>.39&&dy<=1.01&&!p.vy)s.lag+=dy
- else if(Math.abs(dy)>1.01){s.lag=0;s.v=0}
- if(s.lag<.00025){s.lag=s.v=0;return 0}
- // Critically damped tracking keeps the camera velocity continuous across consecutive steps.
- const rate=6.6+Math.max(0,s.lag-.5)*6
- const a=rate*s.lag-s.v,k=Math.exp(-rate*dt)
- s.lag=Math.max(0,(s.lag+a*dt)*k)
- s.v=Math.max(0,(s.v+rate*a*dt)*k)
- return s.lag
+ if(dy>.38&&dy<=1.01&&!p.vy)s.steps.push({height:dy,t:0,duration:p.prone?.52:p.running?.64:.8})
+ else if(Math.abs(dy)>1.01)s.steps=[]
+ let lag=0
+ for(const step of s.steps){
+  step.t=Math.min(1,step.t+dt/step.duration)
+  const t=step.t
+  lag+=step.height*(t<.5?1-2*t*t:2*(1-t)*(1-t))
+ }
+ while(s.steps[0]?.t===1)s.steps.shift()
+ s.bob=AV.clamp(s.bob+(s.steps.length?-10:4)*dt,0,1)
+ return lag
 }
 let bob=0,zoom=0
 const parcels=new Map()
@@ -8951,7 +8963,7 @@ if(ghost.visible){let {b,error}=preview;ghost.rotation.y=b.yaw||0;ghost.position
 zoom+=((ads?1:0)-zoom)*Math.min(1,18*d*([1,1.4,1,1.2,1.55][p.gear?.[opts.held]?.mods?.[1]||0]))
 let hf=fov*(1-zoom*(1-AV.zoom39(opts.held,p.gear?.[opts.held])))
 C.fov=2*Math.atan(Math.tan(hf*Math.PI/360)*.75)*180/Math.PI;C.updateProjectionMatrix()
-const rise76=cameraRise77(w,p,menu,sec)
+const rise76=cameraRise78(w,p,menu,sec)
 if(menu){C.position.set(-4.85,1.8,7.3);C.rotation.set(.11,-.065,0,'YXZ')}
 else{
 if(p.moving&&!p.vehicle)bob+=d*(p.running?14:8)
@@ -8962,7 +8974,7 @@ if(p.vehicle){
  back=i}
  C.position.set(p.x+x*back,p.y+1.48+.31*back,p.z+z*back)
  C.lookAt(p.x-x*2,p.y+1+pitch*2,p.z-z*2)
-}else{let head=AV.viewpoint(w,p); C.position.set(head.x,p.hp>0?AV.eye(p)-rise76+.023*Math.sin(bob)*(1-zoom)*Math.max(0,1-rise76*25):p.y+.45,head.z);C.rotation.set(pitch,yaw,-(p.lean||0)*.115,'YXZ')}
+}else{let head=AV.viewpoint(w,p); C.position.set(head.x,p.hp>0?AV.eye(p)-rise76+.023*Math.sin(bob)*(1-zoom)*(stair78?.bob??1):p.y+.45,head.z);C.rotation.set(pitch,yaw,-(p.lean||0)*.115,'YXZ')}
 }
 lamp.intensity=menu?0:2+(1-light)*18
 dome.position.copy(C.position);flash.intensity=melee?0:Math.max(0,recoil-.55)*17
@@ -9073,7 +9085,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley77-'+c.toLowerCase()
+const inviteID=c=>'ashvalley78-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
