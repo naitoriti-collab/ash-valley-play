@@ -973,9 +973,9 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 #hurt .rim109{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,#bb001123 63%,#ed0d2099 88%,#820005de 100%);box-shadow:inset 0 0 5vmin #fa2316;opacity:var(--power)}
 #hurt .ring109{position:absolute;top:50%;left:50%;width:clamp(150px,28vmin,290px);aspect-ratio:1;filter:drop-shadow(0 2px 3px #380003)}
 #hurt svg{width:100%;height:100%}
-#hurt .loss109{position:absolute;left:50%;bottom:calc(50% + clamp(94px,17vmin,170px));transform:translateX(-50%);font:bold clamp(17px,2.5vmin,28px) system-ui;color:#fff2e6;letter-spacing:.04em;background:linear-gradient(90deg,transparent,#790006ed 24%,#790006ed 76%,transparent);padding:3px 36px;text-shadow:0 1px 3px #400;white-space:nowrap}
+
 </style>
-<div id="hurt" aria-hidden="true"><div class="rim109"></div><div class="ring109"><svg viewBox="0 0 200 200"><path fill="#ff3326" d="M38 36 Q100 -20 162 36 Q100 6 38 36"/><path fill="#fff3d3" d="M83 18 L100 4 117 18 100 13Z"/></svg></div><div class="loss109"></div></div>
+<div id="hurt" aria-hidden="true"><div class="rim109"></div><div class="ring109"><svg viewBox="0 0 200 200"><path fill="#ff3326" d="M38 36 Q100 -20 162 36 Q100 6 38 36"/><path fill="#fff3d3" d="M83 18 L100 4 117 18 100 13Z"/></svg></div></div>
 <div id="captureHelp" hidden style="position:fixed;inset:0;background:#061012e8;display:grid;place-items:center;z-index:99999">
 <section style="background:#172728;border-top:3px solid var(--gold);max-width:min(90vw,480px);padding:28px">
 <h2>マウスを固定できませんでした</h2>
@@ -996,7 +996,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.09 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.10 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -10830,6 +10830,7 @@ if(p.vehicle){
  C.lookAt(p.x-x*2,p.y+1+pitch*2,p.z-z*2)
 }else{let head=AV.viewpoint(w,p); C.position.set(head.x,p.hp>0?AV.eye(p)-rise76+.023*Math.sin(bob)*(1-zoom)*(stair78?.bob??1):p.y+.45,head.z);C.rotation.set(pitch,yaw,-(p.lean||0)*.115,'YXZ')}
 }
+if(opts.sway110){C.rotateX(opts.sway110);C.rotateZ(opts.sway110*.45)}
 lamp.intensity=menu?0:2+(1-light)*18
 dome.position.copy(C.position);flash.intensity=melee?0:Math.max(0,recoil-.55)*17
 let load=p.reload>0&&AV.guns[p.loading]===opts.held?Math.min(1,p.reload/AV.load39(AV.guns[p.loading],p.gear?.[AV.guns[p.loading]])):0,tilt=Math.sin(load*Math.PI)
@@ -11072,7 +11073,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley109-'+c.toLowerCase()
+const inviteID=c=>'ashvalley110-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -12125,12 +12126,16 @@ function damage109(){
  const scale=Math.min(1,amount/30),el=$('hurt')
  impactAt109=performance.now()
  angle109=me.angle109??10
- el.querySelector('.loss109').textContent='HP −'+amount
+
  el.querySelector('.ring109').hidden=angle109===10
  el.style.display='block'
  el.style.setProperty('--power',.68+.32*scale)
  drawImpact109(impactAt109)
  impactSound109(scale,angle109===10?0:.58*Math.sin(angle109+yaw))
+}
+function sway110(now){
+ const t=(now-impactAt109)/165
+ return t>0&&t<1?.005*Math.sin(2*Math.PI*t)*(1-t)**2:0
 }
 function drawImpact109(now){
  if(impactAt109===-Infinity)return
@@ -14806,7 +14811,7 @@ let build=buildType(held()),preview=!playing||me.vehicle?null:AV.transports.incl
 if(screen!=='craft'&&(!display91.hidden||pinned92))clearTip92()
 if(playing&&now-lastHud>75){hud(p,preview);lastHud=now}
 drawImpact109(now);recoil=Math.max(0,recoil-d*(me.melee?2.5:6));marker-=d
-if(!playing&&screen!=='aim'&&now-lastBackdrop<(document.hidden?1200:screen==='craft'?140:roomTab||!started?460:220)){requestAnimationFrame(frame);return}lastBackdrop=now;view.draw(world,p,{menu:!started&&!lan,ads:playing&&keys.ads&&aims73(),pull73:pull73(),arrow73:AV.getArrow73(me,arrowChoice73),release73:lastTool73===held()?AV.clamp((now-lastLoose73)/260,0,1):1,held:strike?.k||held(),hack,tool:playing&&!me.vehicle?hoverVoxel():null,swing:AV.clamp((now-toolStart)/181,0,1),preview,yaw,pitch,recoil,melee:me.melee,fov:cfg.fov},now/1000,d)
+if(!playing&&screen!=='aim'&&now-lastBackdrop<(document.hidden?1200:screen==='craft'?140:roomTab||!started?460:220)){requestAnimationFrame(frame);return}lastBackdrop=now;view.draw(world,p,{sway110:playing?sway110(now):0,menu:!started&&!lan,ads:playing&&keys.ads&&aims73(),pull73:pull73(),arrow73:AV.getArrow73(me,arrowChoice73),release73:lastTool73===held()?AV.clamp((now-lastLoose73)/260,0,1):1,held:strike?.k||held(),hack,tool:playing&&!me.vehicle?hoverVoxel():null,swing:AV.clamp((now-toolStart)/181,0,1),preview,yaw,pitch,recoil,melee:me.melee,fov:cfg.fov},now/1000,d)
 if(playing)followTeam(p)
 requestAnimationFrame(frame)
 }
