@@ -629,7 +629,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.82 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.83 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -1911,14 +1911,14 @@ function alert72(w,g,ps,b){
  let q=null,best=20
  for(let p of ps){
   if(p.hp<=0||p.grace>w.t||Math.abs(g.y-p.y)>2.9)continue
-  const r=dist(g,p),loud=p.echo?.end>w.t&&Math.min(13,p.echo.r*.74)>r||p.running&&r<8.5
+  const r=dist(g,p),loud=!p.echo?.local83&&p.echo?.end>w.t&&Math.min(13,p.echo.r*.74)>r||p.running&&r<8.5
   if(g.sleep82&&g.hp===g.max){if(r<best&&hears82(w,g,p)){q=p;best=r}continue}
   if(r<best&&(g.hp<g.max||g.alarm72||loud||r<1.75||r<(p.prone?2.2:p.crouch?3.1:g.role73===10?5.4:g.flank72?6:9)&&sight(w,g,p,true))){
    best=r;q=p
   }
  }
  if(!q)return false
- if(!g.sleep82&&g.lot72&&!g.alarm72&&(!q.crouch&&!q.prone||q.echo?.end>w.t&&q.echo.r>=10)){
+ if(!g.sleep82&&g.lot72&&!g.alarm72&&!(q.echo?.local83&&q.echo.end>w.t)&&(!q.crouch&&!q.prone||q.echo?.end>w.t&&q.echo.r>=10)){
   const ally=w.mobs.find(a=>a!==g&&a.hide72&&!a.sleep82&&a.lot72===g.lot72&&Math.abs(a.y-g.y)<1.6&&dist(a,g)<6)
   if(ally)ally.alarm72=true
  }
@@ -4932,8 +4932,34 @@ function hears82(w,g,p){
  const step=footsteps82.get(p)
  return step&&step.end>=w.t&&Math.abs(g.y-step.y)<1.15&&dist(g,step)<=step.r
 }
+function wakeNearby83(w,p,r,work){
+ if(p.grace>w.t||p.hp<=0)return
+ const candidates=[]
+ for(const g of w.mobs){
+  if(!g.hide72||g.hp<=0||Math.abs(g.y-p.y)>1.6)continue
+  const reach=g.sleep82?(work?r*.12:r*.13):(work?r*.17:r*.18)
+  const d=Math.hypot(dist(g,p),g.y-p.y)
+  if(d>reach)continue
+  const blocked=!sight(w,g,p,true)
+  const score=d*(blocked?2.5:1)
+  if(score<=reach)candidates.push({g,score})
+ }
+ candidates.sort((a,b)=>a.score-b.score)
+ const recent=w.mobs.filter(g=>g.hp>0&&g.wake83>w.t&&Math.abs(g.y-p.y)<1.6&&dist(g,p)<9).length
+ for(const {g} of candidates.slice(0,Math.max(0,(work?1:2)-recent))){
+  g.wake83=w.t+3
+  const b=mind(g)
+  g.cd=Math.max(g.cd||0,g.sleep82?.74:.44)
+  g.hide72=g.sleep82=false
+  g.alert=w.t+12
+  b.local83=w.t+10
+  remember(b,p,g.alert)
+  impact(w,g,4,0,0)
+ }
+}
 function gunshot81(w,p,r,work=false){
  soundAt(w,p,r,work?1.6:2.8)
+ p.echo.local83=true;wakeNearby83(w,p,r,work)
  const x=Math.floor(p.x),z=Math.floor(p.z),level=Math.floor((p.y+.1)/4)
  const lot=level>=0&&level<3&&nearbyPlaces(x,z).find(a=>Math.abs(a.x-x)<=10&&Math.abs(a.z-z)<=10&&plan72(a.x,a.z).has(x,z,level))
  const plan=lot&&plan72(lot.x,lot.z)
@@ -5019,7 +5045,7 @@ function seek(w,g,ps,night,b){
    if(g.kind===3&&b.shout<=w.t){
     b.shout=w.t+16;g.cd=Math.max(g.cd,.85);impact(w,g,4,0,0)
     for(let other of w.mobs)if(other!==g&&!other.raid&&dist(g,other)<21){
-     if(g.role73===6&&other.lot72===g.lot72&&other.hide72&&!other.sleep82){other.hide72=false;other.alert=w.t+10;other.cd=.7}
+     if(g.role73===6&&!(b.local83>w.t)&&other.lot72===g.lot72&&other.hide72&&!other.sleep82&&Math.abs(g.y-other.y)<1.6&&dist(g,other)<5){other.hide72=false;other.alert=w.t+10;other.cd=.7}
      let a=mind(other);if(!a.target)remember(a,seen,w.t+6)
     }
     tell(seen,g.role73===6?'感染通信士の叫びで建物の敵が目覚めた！':'叫び屋が周囲の感染者を呼び寄せた！')
@@ -9170,7 +9196,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley82-'+c.toLowerCase()
+const inviteID=c=>'ashvalley83-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
