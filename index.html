@@ -629,7 +629,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.75 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.76 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -8665,6 +8665,23 @@ for(let i=-3;i<=3;i++){
 const ghost=new T.Mesh(cube,new T.MeshBasicMaterial({transparent:true,opacity:.5,depthWrite:false}));S.add(ghost)
 
 
+let lastStep76=null
+function cameraRise76(w,p,menu,sec){
+ if(menu||p.vehicle||!(p.hp>0)){lastStep76=null;return 0}
+ const prev=lastStep76,dy=p.y-(prev?.y??p.y)
+ const reset=!prev||prev.w!==w||prev.id!==p.id||sec-prev.sec>.45||Math.hypot(p.x-prev.x,p.z-prev.z)>2||Math.abs(dy)>.51
+ const steps=reset?[]:prev.steps
+ if(!reset&&dy>=.49&&dy<=.501&&!p.vy&&!prev.vy)steps.push({at:sec,height:dy})
+ lastStep76={w,id:p.id,x:p.x,y:p.y,z:p.z,vy:p.vy,sec,steps}
+ let lag=0
+ while(steps.length&&sec-steps[0].at>=.24)steps.shift()
+ for(const step of steps){
+  const t=Math.max(0,(sec-step.at)/.24)
+  lag+=step.height*(1-t*t*(3-2*t))
+ }
+ return Math.min(.63,lag)
+}
+
 let bob=0,zoom=0
 const parcels=new Map()
 
@@ -8931,6 +8948,7 @@ if(ghost.visible){let {b,error}=preview;ghost.rotation.y=b.yaw||0;ghost.position
 zoom+=((ads?1:0)-zoom)*Math.min(1,18*d*([1,1.4,1,1.2,1.55][p.gear?.[opts.held]?.mods?.[1]||0]))
 let hf=fov*(1-zoom*(1-AV.zoom39(opts.held,p.gear?.[opts.held])))
 C.fov=2*Math.atan(Math.tan(hf*Math.PI/360)*.75)*180/Math.PI;C.updateProjectionMatrix()
+const rise76=cameraRise76(w,p,menu,sec)
 if(menu){C.position.set(-4.85,1.8,7.3);C.rotation.set(.11,-.065,0,'YXZ')}
 else{
 if(p.moving&&!p.vehicle)bob+=d*(p.running?14:8)
@@ -8941,7 +8959,7 @@ if(p.vehicle){
  back=i}
  C.position.set(p.x+x*back,p.y+1.48+.31*back,p.z+z*back)
  C.lookAt(p.x-x*2,p.y+1+pitch*2,p.z-z*2)
-}else{let head=AV.viewpoint(w,p); C.position.set(head.x,p.hp>0?AV.eye(p)+.023*Math.sin(bob)*(1-zoom):p.y+.45,head.z);C.rotation.set(pitch,yaw,-(p.lean||0)*.115,'YXZ')}
+}else{let head=AV.viewpoint(w,p); C.position.set(head.x,p.hp>0?AV.eye(p)-rise76+.023*Math.sin(bob)*(1-zoom):p.y+.45,head.z);C.rotation.set(pitch,yaw,-(p.lean||0)*.115,'YXZ')}
 }
 lamp.intensity=menu?0:2+(1-light)*18
 dome.position.copy(C.position);flash.intensity=melee?0:Math.max(0,recoil-.55)*17
@@ -9052,7 +9070,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley75-'+c.toLowerCase()
+const inviteID=c=>'ashvalley76-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
