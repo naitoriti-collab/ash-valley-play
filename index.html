@@ -628,7 +628,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.73 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.74 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -4218,9 +4218,10 @@ for(let [id,b] of Object.entries(bows73)){
  stats[id]={...b,range:Math.round(b.v*1.12),power:[0,b.power,b.power,b.power]}
  recipes.push({id,label:b.name,category:'装備',tool:id,tier:1,station:id==='long73'?'bench':undefined,cost:materials.map(k=>b.bill[k]||0),seconds:2+b.draw*2,desc:'長押しで引き、離して放つ。木の矢で威力 '+b.power+'　引き時間 '+b.draw+'秒'})
 }
+for(let [k,risk] of Object.entries({shaft73:.35,flint73:.2,iron73:.08}))arrows73[k].risk=risk
 for(let [id,a] of Object.entries(arrows73)){
  fieldItems.push(id);cargo.push(id)
- recipes.push({id,label:a.name,category:'弾薬',cost:materials.map(k=>a.bill[k]||0),qty:a.qty,seconds:1.5,desc:'全ての弓に対応。威力 ×'+a.mult+'　矢速 ×'+a.v+'。弓を持ち、装填キーで矢を切り替えます。'})
+ recipes.push({id,label:a.name,category:'弾薬',cost:materials.map(k=>a.bill[k]||0),qty:a.qty,seconds:1.5,desc:'全ての弓に対応。威力 ×'+a.mult+'　矢速 ×'+a.v+'　回収時の破損率 '+Math.round(a.risk*100)+'%。弓を持ち、装填キーで矢を切り替えます。'})
 }
 const drawing73=new WeakMap()
 function nock73(w,p,k,uid){
@@ -4247,10 +4248,114 @@ function loose73(w,p,k,opt){
  if((w.flight??=[]).length>=32)return tell(p,'飛翔中の投射物が多すぎます')
  const q=viewpoint(w,p),v=desired(q),a=arrows73[ammo],speed=bow.v*(.32+.68*fill)*a.v
  const pitch=clamp(p.pitch+.039,-1.56,1.56)
- w.flight.push({k:ammo,i:++w.seq,owner:p.id,x:q.x,y:eye(q)-.052,z:q.z,vx:v.x*speed*Math.cos(pitch),vy:speed*Math.sin(pitch),vz:v.z*speed*Math.cos(pitch),end:w.t+3.5,power:bow.power*a.mult*(.24+.76*fill**1.25)})
+ w.flight.push({k:ammo,i:++w.seq,owner:p.id,x:q.x,y:eye(q)-.052,z:q.z,vx:v.x*speed*Math.cos(pitch),vy:speed*Math.sin(pitch),vz:v.z*speed*Math.cos(pitch),end:w.t+12,power:bow.power*a.mult*(.24+.76*fill**1.25)})
  p[ammo]--;p.st-=cost;p.cd=.29;wear(p,k);soundAt(w,p,5,.36)
  reconcile(p,'bag')
 }
+const maxPins74=256
+function cleanPins74(list){
+ const out=[],seen=new Set()
+ for(const a of Array.isArray(list)?list.slice(-maxPins74):[]){
+  if(!a||!arrow73(a.k)||!Number.isSafeInteger(a.i)||a.i<=0||seen.has(a.i))continue
+  if(![a.x,a.y,a.z,a.dx,a.dy,a.dz].every(Number.isFinite)||Math.max(Math.abs(a.x),Math.abs(a.z))>LIMIT+1||Math.abs(a.y)>256||Math.abs(Math.hypot(a.dx,a.dy,a.dz)-1)>.01)continue
+  let {i,k,x,y,z,dx,dy,dz}=a,b={i,k,x,y,z,dx,dy,dz,broken:a.broken===true}
+  if(Number.isSafeInteger(a.block)&&(a.block<0||validKey(a.block)))b.block=a.block
+  if(Array.isArray(a.local)&&a.local.length===6&&a.local.every(v=>Number.isFinite(v)&&Math.abs(v)<5)){
+   if(Number.isSafeInteger(a.g)&&a.g>0)b.g=a.g
+   else if(Number.isSafeInteger(a.dead)&&a.dead>0)b.dead=a.dead
+   b.local=a.local.slice();b.head=!!a.head
+  }
+  if(a.flat)b.flat=true
+  out.push(b);seen.add(i)
+ }
+ return out
+}
+function stick74(w,b,g,hit,head){
+ const {i,k,x,y,z,vx,vy,vz}=b,len=Math.hypot(vx,vy,vz)||1
+ const a={i,k,x,y,z,dx:vx/len,dy:vy/len,dz:vz/len,broken:Math.random()<arrows73[k].risk}
+ if(g){
+  const c=Math.cos(g.angle),s=Math.sin(g.angle),u=x-g.x,v=z-g.z
+  a.g=g.i;a.head=head
+  a.local=[u*c-v*s,y-(g.y||0),u*s+v*c,a.dx*c-a.dz*s,a.dy,a.dx*s+a.dz*c]
+ }else a.block=hit.i
+ const all=w.pins74??=[]
+ all.push(a)
+ if(all.length>maxPins74)all.shift()
+}
+function follow74(a,g){
+ const c=Math.cos(g.angle),s=Math.sin(g.angle),[x,y,z,dx,dy,dz]=a.local
+ a.x=g.x+x*c+z*s;a.z=g.z+z*c-x*s;a.y=(g.y||0)+y
+ a.dx=dx*c+dz*s;a.dz=dz*c-dx*s;a.dy=dy
+}
+function drop74(w,a){
+ if(a.g){a.dead=a.g;delete a.g}
+ if(!a.flat){
+  a.x-=a.dx*.045;a.z-=a.dz*.045
+  let theta=Math.atan2(a.dx,a.dz)
+  a.dx=Math.sin(theta);a.dz=Math.cos(theta);a.dy=0;a.flat=true
+ }
+ const h=solidHit(w,{x:a.x,z:a.z,y:a.y+.055-1.65,pitch:-Math.PI/2,yaw:0},Math.max(1,a.y-YMIN+2))
+ a.y=h?a.y+.055-h.d+.037:YMIN+.037
+ a.block=h?.i
+}
+function update74(w,guest=false){
+ if(!w.pins74?.length)return
+ const cache=state(w),check=!guest&&(!(cache.nextPin74>w.t))
+ if(check)cache.nextPin74=w.t+.2
+ for(const a of w.pins74){
+  if(a.g){
+   const g=w.mobs.find(g=>g.i===a.g)
+   if(g)follow74(a,g)
+   else if(!guest)drop74(w,a)
+  }else if(check&&a.block!=null&&Object.values(w.players).some(p=>p.online&&dist(p,a)<50)){
+   const i=a.block
+   if(i>=0?voxel(w,...xyz(i)):i<=-1000?w.parts.some(o=>o.i===-1000-i&&!o.open):available57(w,-1-i))continue
+   drop74(w,a)
+  }
+ }
+}
+function target74(w,q,a,looking){
+ const pose=looking&&state(w).pinPos74?.get(a.i)||a
+ const x=pose.x-q.x,y=pose.y-eye(q),z=pose.z-q.z
+ if(x*x+y*y+z*z>15)return Infinity
+ const c=Math.cos(q.pitch),sx=-Math.sin(q.yaw)*c,sy=Math.sin(q.pitch),sz=-Math.cos(q.yaw)*c
+ let best=Infinity
+ for(const f of [.06,.22,.38,.54,.64]){
+  const u=x-pose.dx*f,v=y-pose.dy*f,r=z-pose.dz*f,d=Math.hypot(u,v,r)
+  if(d>(looking?2.75:3.15)||d<.001)continue
+  let dot=u*sx+v*sy+r*sz,off=Math.max(0,d*d-dot*dot)
+  if(looking&&(dot<d*.87||off>(.16+.054*d+(y<-.9&&q.pitch<-.55?.095:0))**2))continue
+  let score=off+d*.015
+  if(score>=best)continue
+  const hit=solidHit(w,{...q,lean:0,pitch:Math.asin(clamp(v/d,-1,1)),yaw:Math.atan2(-u,-r)},d)
+  if(!hit||hit.d>=d-.012){best=score;if(!looking)break}
+ }
+ return best
+}
+function focus74(w,p){
+ if(!w.pins74?.length||p.vehicle||p.hp<=0)return
+ const q=viewpoint(w,p)
+ let target,best=Infinity
+ for(let a of w.pins74){
+  let d=target74(w,q,a,true)
+  if(d<best){best=d;target=a}
+ }
+ return target
+}
+function recover74(w,p,id){
+ const i=w.pins74?.findIndex(a=>a.i===id)??-1
+ if(i<0)return tell(p,'すでに回収されました')
+ const a=w.pins74[i],name=arrows73[a.k].name
+ if(!Number.isFinite(target74(w,viewpoint(w,p),a,false)))return tell(p,'矢に近づいてください')
+ const bag=reconcile(p,'bag')
+ if(!bag.some(c=>c?.[0]===a.k)&&!bag.includes(null))return tell(p,'リュックに空きがありません')
+ w.pins74.splice(i,1)
+ if(a.broken)return tell(p,name+' は抜いたときに折れた')
+ p[a.k]=(p[a.k]||0)+1
+ reconcile(p,'bag')
+ tell(p,name+' を回収　所持数 '+p[a.k]+' 本')
+}
+
 function arrowStep73(w,b,d){
  if(b.landed)return
  let steps=Math.ceil(d*42),h=d/steps
@@ -4261,7 +4366,7 @@ function arrowStep73(w,b,d){
   const {hit,g,head}=result,dt=(hit||g)?result.d/speed:h
   b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt
   if(hit||g){
-   b.landed=w.t;b.end=w.t+(g?.09:2.1)
+   b.landed=w.t||.0001;b.end=w.t;stick74(w,b,g,hit,head)
    if(g){
     const p=w.players[b.owner]
     hurtMob(w,g,b.power*(head?2:1),b.vx,b.vz,head,.17)
@@ -5233,6 +5338,7 @@ if(act==='swapGear'&&equipment.includes(i)&&Number.isInteger(rot)&&rot>=0){
 }
 if(act==='swing'&&meleeWeapons.includes(i))return attack(w,p,i)
 if(act==='stack')return stack(w,p,i,rot)
+if(act==='pluck74')return recover74(w,p,i)
 if(act==='pickup')return collectLoot(w,p,i)
 if(act==='grid')return manage(w,p,i)
 if(act==='openBox')return openBox(w,p,i)
@@ -5465,6 +5571,7 @@ for(let o of w.parts)if(o.bag56&&w.extra56?.[o.i]){
 }
 for(let o of w.parts)if(o.id==='pen67'&&o.hp<=0)lost67(w,o)
 w.parts=w.parts.filter(a=>a.id==='hub'||a.hp>0&&(!a.bonus||a.cells.some(Boolean)));w.mobs=w.mobs.filter(g=>g.hp>0&&(!g.raid||w.guard45))
+update74(w)
 for(let p of ps)if(p.hp<=0&&!p.down){if(p.vehicle)park(w,p);p.hp=0;p.down=25;p.aid56=0;p.reload=0}
 }
 
@@ -5528,7 +5635,7 @@ function trade47(w,p,i,q){
 
 
 
-return {bow73,bows73,arrow73,arrows73,getArrow73,roles73,plan72,preserve72,front71,preserve70,books69,goods68,manuals68,meds68,knows68,goods67,animals67,feed67,target67,near67,total67,gear66,report66,raining66,exposed66,crops65,farm63,seeds63,vessels63,plotText63,plotHit63,hand63,water63,junk58,yield58,names58,available57,sites56,ammo55,calib55,weapons55,auto55,shells55,food50,edible50,nutrition50,beasts50,wild50,nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
+return {cleanPins74,focus74,update74,bow73,bows73,arrow73,arrows73,getArrow73,roles73,plan72,preserve72,front71,preserve70,books69,goods68,manuals68,meds68,knows68,goods67,animals67,feed67,target67,near67,total67,gear66,report66,raining66,exposed66,crops65,farm63,seeds63,vessels63,plotText63,plotHit63,hand63,water63,junk58,yield58,names58,available57,sites56,ammo55,calib55,weapons55,auto55,shells55,food50,edible50,nutrition50,beasts50,wild50,nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
 })()
 
 const $=id=>document.getElementById(id),T=THREE
@@ -7870,6 +7977,67 @@ kit72(g,'throw'+k,(B,E,R)=>{
 })
  return g
 }
+const arrowNodes74=new Map(),shaftAxis74=new T.Vector3(0,0,-1),shaftRay74=new T.Raycaster()
+const pinLight74=new T.MeshBasicMaterial({color:0xffda84}),pinFocus74=new T.MeshBasicMaterial({color:0xbaffca})
+let pinWorld74
+function bindPin74(a,o){
+ o.root.updateMatrixWorld(true)
+ const [x,y,z,u,v,r]=a.local,mat=o.root.matrixWorld
+ const axis=new T.Vector3(u,v,r).transformDirection(mat)
+ const ray=point=>{
+  let start=point.applyMatrix4(mat).addScaledVector(axis,-.58)
+  shaftRay74.set(start,axis);shaftRay74.far=1.72
+  return shaftRay74.intersectObject(o.rig,true).find(h=>h.object.visible&&h.object.parent!==o.pulse73)
+ }
+ let h=ray(new T.Vector3(x,y,z))
+ if(!h)h=ray(new T.Vector3(x*.38,o.beast?y*.8:a.head?1.64:AV.clamp(y,.24,1.35),z*.38))
+ const node=h?.object||o.rig,inv=node.matrixWorld.clone().invert()
+ const pos=h?.point||new T.Vector3(x*.48,y,z*.48).applyMatrix4(mat)
+ return {o,node,point:pos.applyMatrix4(inv),axis:axis.transformDirection(inv)}
+}
+function drawPins74(w,p,opts,sec){
+ const cache=AV.state(w),pos=cache.pinPos74??=new Map(),seen=new Set()
+ pos.clear()
+ if(pinWorld74!==w){
+  for(const n of arrowNodes74.values())S.remove(n.m)
+  arrowNodes74.clear();pinWorld74=w
+ }
+ for(const a of w.pins74||[]){
+  if(opts.menu||AV.dist(p,a)>42)continue
+  seen.add(a.i)
+  let n=arrowNodes74.get(a.i)
+  if(!n){
+   const m=arrowMesh73(a.k,S),band=new T.Mesh(bevel72,pinLight74)
+   band.position.z=.655;m.add(band)
+   n={m,band,axis:new T.Vector3()};arrowNodes74.set(a.i,n)
+   if(flights.has(a.i))bodyTone(281,85,Math.max(0,1-AV.dist(p,a)/24)*.153,.09)
+  }
+  const {m,axis}=n,o=infected.get(a.g||a.dead)
+  if(o&&a.local&&(!a.dead||o.dead&&sec-o.death<1.05)){
+   if(n.bind?.o!==o)n.bind=bindPin74(a,o)
+   const {node,point,axis:dir}=n.bind
+   node.updateWorldMatrix(true,false)
+   m.position.copy(point).applyMatrix4(node.matrixWorld)
+   axis.copy(dir).transformDirection(node.matrixWorld)
+  }else{
+   n.bind=null
+   m.position.set(a.x,a.y,a.z)
+   axis.set(a.dx,a.dy,a.dz).normalize()
+  }
+  m.quaternion.setFromUnitVectors(shaftAxis74,axis)
+  m.position.addScaledVector(axis,a.flat&&!n.bind?0:.026)
+  pos.set(a.i,{x:m.position.x,y:m.position.y,z:m.position.z,dx:axis.x,dy:axis.y,dz:axis.z})
+ }
+ for(let [id,n] of arrowNodes74)if(!seen.has(id)){S.remove(n.m);arrowNodes74.delete(id)}
+ if(!seen.size)return
+ const focus=AV.focus74(w,{...p,yaw,pitch})
+ for(const [id,n] of arrowNodes74){
+  const chosen=focus?.i===id,r=chosen?.034:.019
+  n.band.material=chosen?pinFocus74:pinLight74
+  n.band.scale.set(r,r,chosen?.06:.028)
+ }
+}
+
 function drawThrows(w,p,sec,opts){
  let ids=new Set()
  for(let b of w.flight||[]){
@@ -8716,7 +8884,7 @@ u.light.value=light;u.alt.value=menu?.33:.14+light*.37
 for(let {g,i} of crates)g.visible=AV.available57(w,i)&&AV.dist(p,g.position)<56
 streamTex.offset.set(.012*Math.sin(sec*.8),sec*.082)
 landscape(w,p,opts,d)
-animateInfected(w,p,sec,d)
+animateInfected(w,p,sec,d);drawPins74(w,p,opts,sec)
 let ids=new Set()
 for(let a of [...Object.values(w.players).filter(v=>(v.id!==p.id||p.vehicle&&!menu)&&v.online&&v.hp>0)]){
 let id=a.id||a.i
@@ -8883,7 +9051,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley73-'+c.toLowerCase()
+const inviteID=c=>'ashvalley74-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -9321,6 +9489,15 @@ function readFrame(s,b){
   let o=156+i*16,r=v.getUint32(o)
   world.mobs[i]={role73:v.getUint8(o+15)&15,pulse73:(v.getUint8(o+15)&16)?world.t+.12:0,heal73:(v.getUint8(o+15)&32)?world.t+.12:0,y:v.getUint8(o+10)/5-14,kind:r>>>28&7,hide72:!!(r&0x08000000),i:r&0x07ffffff,x:v.getInt32(o+4)/100,z:v.getInt32(o+11)/100,angle:v.getInt16(o+8)/9000,raid:r>>>31}
  }
+ AV.update74(world,true)
+}
+// Moving shafts follow the existing mob frames. A small reliable list is sent only when attachments change.
+function packPin74(a){
+ const n=x=>Math.round(x*10000)/10000
+ return [a.i,a.k,n(a.x),n(a.y),n(a.z),n(a.dx),n(a.dy),n(a.dz),a.g||-a.dead||0,a.flat?1:0,a.head?1:0,a.local?.map(n)]
+}
+function unpackPin74([i,k,x,y,z,dx,dy,dz,m,flat,head,local]){
+ return {i,k,x,y,z,dx,dy,dz,g:m,dead:-m,flat,head,local}
 }
 function snapshot(s,force=false){
  let p=world.players[idFor(s.slot)]
@@ -9365,14 +9542,18 @@ function snapshot(s,force=false){
    if(!delta.length)s.damageRegion=region
    else meta.fractures=delta.slice(0,256)
   }
-  let stamp=JSON.stringify(meta),scene=JSON.stringify([visibleParts,world.used])
-  if(stamp!==s.stamp||scene!==s.scene){
+  const pins=(world.pins74||[]).filter(a=>AV.dist(a,p)<45)
+  const pinStamp=pins.map(a=>a.i+'_'+(a.g||0)+'_'+(a.flat?a.y:'')).join(',')
+  
+let stamp=JSON.stringify(meta),scene=JSON.stringify([visibleParts,world.used])
+  if(stamp!==s.stamp||scene!==s.scene||pinStamp!==s.pinStamp){
+   if(pinStamp!==s.pinStamp)meta.pins74=pins.map(packPin74)
    if(scene!==s.scene)Object.assign(meta,{parts:visibleParts,used:world.used})
    if(!s.stamp)meta.start=Array.from(new Uint8Array(encodeFrame(s)))
    if(write(s,meta)){
     for(let [i,f] of meta.fractures||[])if(f)s.knownDamage.set(i,f);else s.knownDamage.delete(i)
     if(delta.length<=256)s.damageRegion=region
-    s.stamp=stamp;s.scene=scene}
+    s.pinStamp=pinStamp;s.stamp=stamp;s.scene=scene}
   }
  }
  if(!s.stamp)return
@@ -9424,7 +9605,8 @@ function receiveInfo(s,q){
  for(let a of Object.values(world.players))if(a!==me){a.remoteMask=(q.outfits?.[a.id]||0)&15;a.tones=q.tones?.[a.id]}
  if(!Array.isArray(q.fleet)||q.fleet.length>48)throw Error()
  for(let a of Object.values(world.players))a.vehicle=0
- world.loot=AV.cleanLoot(q.loot);world.rides=q.fleet.map(n=>{
+ if(Array.isArray(q.pins74))world.pins74=AV.cleanPins74(q.pins74.slice(-256).filter(Array.isArray).map(unpackPin74))
+world.loot=AV.cleanLoot(q.loot);world.rides=q.fleet.map(n=>{
   let v=AV.cleanRide(n)
   if(n.pilot&&Object.hasOwn(world.players,n.pilot))world.players[n.pilot].vehicle=v.i
   v.fetched=Array.isArray(n.cells)
@@ -9598,7 +9780,8 @@ $('filePicker').onchange=async()=>{
  if(w?.v!==3||!Number.isFinite(w.t)||w.t<0||!Number.isFinite(w.seq)||!Number.isFinite(w.core)||!w.used||!Array.isArray(w.parts)||!Array.isArray(w.mobs)||w.parts.length>4096||w.mobs.length>85)throw Error()
  let safe=AV.fresh()
  for(let k of ['t','seq','core','raids','wave','next','assault']){if(!Number.isFinite(w[k]))throw Error();safe[k]=w[k]}
- AV.restoreFleet(safe,w.rides);safe.failed=!!w.failed;safe.mobs=w.mobs;safe.used=w.used;safe.parts=w.parts;safe.loot=AV.cleanLoot(w.loot);for(let a of safe.loot)safe.seq=Math.max(safe.seq,a.i)
+ AV.restoreFleet(safe,w.rides);safe.failed=!!w.failed;safe.mobs=w.mobs;safe.used=w.used;safe.parts=w.parts;safe.pins74=AV.cleanPins74(w.pins74);for(let a of safe.pins74)safe.seq=Math.max(safe.seq,a.i)
+safe.loot=AV.cleanLoot(w.loot);for(let a of safe.loot)safe.seq=Math.max(safe.seq,a.i)
  safe.rooms56=w.rooms56||{};safe.extra56={}
  for(let [id,cells] of Object.entries(w.extra56||{}))if(Array.isArray(cells)){
  let a=[];for(let j=0;j<Math.min(1280,cells.length);j+=24)a.push(...AV.cleanCells(cells.slice(j,j+24),'trunk').filter(Boolean))
@@ -10153,7 +10336,7 @@ const silhouettes={
  scatter:'M3 36L22 24H61V30H51V36H31L23 32L8 47H3Z M33 32H49V39H33Z',
  carbine:'M2 36L19 24H44V26H62V30H46L30 34L32 44H24L21 34L16 43H11L13 35L2 45Z M18 17H35V22H18Z'
 }
-for(let [k,v] of Object.entries(AV.arrows73))goods[k]=[v.name,'全ての弓に対応。威力 ×'+v.mult+'　矢速 ×'+v.v]
+for(let [k,v] of Object.entries(AV.arrows73))goods[k]=[v.name,'全ての弓に対応。威力 ×'+v.mult+'　矢速 ×'+v.v+'　回収時の破損率 '+Math.round(v.risk*100)+'%']
 for(let k of AV.newArms){let a=AV.stats[k];goods[k]=[a.name,a.text+(a.size?' '+AV.ammo55[AV.calib55[k]]+'を使用。':'')]}
 for(let [k,name] of Object.entries(AV.ammo55))goods[k]=[name,AV.recipes.find(r=>r.id===k).desc]
 Object.assign(silhouettes,{
@@ -11520,6 +11703,7 @@ if(me.vehicle){
  if(k==='reload'||k==='inventory')return openTrunk(AV.rideBy(world,me.vehicle))
  return
 }
+if(k==='use'){let a=AV.focus74(world,{...me,yaw,pitch});if(a)return send('pluck74',a.i)}
 if(k==='use'&&AV.vessels63[held()]&&AV.water63(world,{...me,yaw,pitch}))return send('farm63',held())
 if(k==='use'){let loot=AV.lootFocus(world,{...me,yaw,pitch});if(loot)return send('pickup',loot.i)}
 if(['use','reload','remove'].includes(k)){
@@ -11948,6 +12132,8 @@ if(pickup){
  let [k,n,t,hp]=pickup.c
  hint=cap('use')+' 拾う　<b>'+(isEquipment(k)?AV.gearName(k,t):titleOf(k))+'</b>　'+(isEquipment(k)?'耐久 '+hp+' / '+AV.lifeMax(k,t):k==='vest'?t+'%':'× '+n)
 }
+let pin=AV.focus74(w,{...p,yaw,pitch})
+if(pin){let a=AV.arrows73[pin.k];hint=cap('use')+' <b>'+a.name+'</b> を回収　破損率 '+Math.round(a.risk*100)+'%'}
 $('prompt').innerHTML=hint
 $('notice').textContent=performance.now()<until?info:''
 $('grace').hidden=!(me.grace>w.t&&me.hp>0)
