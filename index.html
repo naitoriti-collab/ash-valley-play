@@ -860,7 +860,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.93 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.94 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -5886,11 +5886,11 @@ function walk(w,p,k,d){
  p.lean=phase*Math.abs(phase)*(3-2*Math.abs(phase))
  if(Math.abs(p.lean)<.001)p.lean=0
  if(p.vehicle){let v=rideBy(w,p.vehicle);if(v)return drive(w,p,k,d,v);park(w,p)}
-let x=Number(!!k.right)-Number(!!k.left),z=Number(!!k.back)-Number(!!k.forward),a=p.yaw,l=Math.hypot(x,z)
+let x=k.stickX??(Number(!!k.right)-Number(!!k.left)),z=k.stickZ??(Number(!!k.back)-Number(!!k.forward)),a=p.yaw,l=Math.hypot(x,z)
 if(p.st>18)p.tired=false
 const broken92=state92(w,p,'fracture')
 let run=k.run&&!broken92&&!p.crouch&&!p.tired&&l&&!k.ads,v=(p.prone?.98:p.crouch?1.95:run?7:k.ads?([2.6,3.25,2.6,2.6,3.38][p.gear?.[k.aimGun]?.mods?.[4]||0]):4.3)*(1+.04*(perkCount(p,5)-perkCount(p,10)))*d/(l||1)
-v*=broken92?.65:state92(w,p,'sprain')?.85:1
+if(k.stickX!=null)v*=Math.min(l,1);v*=broken92?.65:state92(w,p,'sprain')?.85:1
 if(wet(p)){v*=.55;run=false}
 let regen=(state92(w,p,'concussion')?.6:1)*(1+.12*perkCount(p,8))*(11+2*p.fitness)*(p.food<20||p.water<20?.42:1)*(1-p.infection*.006)
 p.st=clamp(p.st+d*(run?-18*(1+bonus90(w,p,'dash')/100):!p.vy?regen*(1+bonus90(w,p,'rest')/100):0),0,100);if(!p.st)p.tired=true
@@ -10362,7 +10362,140 @@ taken.add(v);map[k]=v
 cfg.bind=map
 }
 const keyname=c=>({Mouse0:'左クリック',Mouse1:'ホイール押込',Mouse2:'右クリック',Mouse3:'マウス 4',Mouse4:'マウス 5',ShiftLeft:'左 Shift',ShiftRight:'右 Shift',ControlLeft:'左 Ctrl',ControlRight:'右 Ctrl',Space:'スペース',AltLeft:'左 Alt',AltRight:'右 Alt'}[c]||c.replace(/^(Key|Digit)/,''))
-function key(k){return keyname(cfg.bind[k])}
+const pad94={active:false,last:[],time:0,move:{},run:false,btn:{},index:-1}
+const padNames94={jump:'A',crouch:'B',prone:'B 長押し',reload:'X',use:'Y',inventory:'↑',atlas:'View',run:'LS',fire:'RT',ads:'LT',melee:'RS',leanL:'←',leanR:'→',band:'↓'}
+const opts94={look:170,zoom:45,dead:16,cursor:85,invert:0}
+try{Object.assign(opts94,JSON.parse(localStorage.getItem('av-pad94')))}catch{}
+function settings94(body){
+ const section=document.createElement('section')
+ section.style.cssText='background:#14282f;border:1px solid #38535b;border-radius:10px;padding:14px;margin-bottom:15px;font-size:14px;line-height:1.7'
+ section.innerHTML='<b style="color:#83e5c2">ゲームパッド　／　標準配列</b><br>左スティック 移動・押し込みでダッシュ切替　右 視点・押し込みで近接<br>LT 照準　RT 攻撃・使用　LB / RB ベルト切替　X 装填・回転<br>A ジャンプ　B しゃがみ・長押しで伏せ　Y 操作・長押しで選択（右スティック）<br>↑ 所持品　↓ 包帯　← → リーン　View 地図　Menu 一時停止・再開<br>メニュー：左 移動　右 スクロール　A 決定・ドラッグ　X クイック移動　B 戻る　十字キー 項目移動　LB / RB タブ切替　Y 全回収（箱・荷台）'
+ for(const [k,name,min,max,step] of [['look','視点速度 °/秒',60,360,10],['zoom','照準倍率 %',15,100,5],['dead','デッドゾーン %',5,35,1],['cursor','カーソル速度 %',30,150,5],['invert','上下反転',0,1,1]]){
+  const row=document.createElement('div')
+  row.style.cssText='display:flex;align-items:center;gap:8px;margin-top:6px'
+  row.innerHTML='<span style="flex:1">'+name+'</span><button>−</button><b style="width:48px;text-align:center"></b><button>＋</button>'
+  const render=()=>row.querySelector('b').textContent=k==='invert'?(opts94[k]?'ON':'OFF'):opts94[k]
+  row.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{opts94[k]=AV.clamp(opts94[k]+(i?step:-step),min,max);saveKey('av-pad94',opts94);render()})
+  render();section.append(row)
+ }
+ body.append(section)
+}
+function padMove94(){return pad94.active&&playing?pad94.move:{}}
+function clear94(){
+ const p=pad94
+ if(!p.active)return
+ endWheel();stow73();endDrag();down75=null;keys={};p.move={};p.run=false;p.btn={};p.crouch=0;p.active=false;point75()
+}
+function lost94(){
+ if(!pad94.active)return
+ clear94();if(playing){if(document.pointerLockElement)document.exitPointerLock();pause()}
+}
+addEventListener('blur',lost94)
+addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===pad94.index)lost94()})
+for(const type of ['keydown','mousedown','mousemove'])addEventListener(type,e=>{
+ if(!e.isTrusted||!pad94.active||type==='mousemove'&&(playing||Math.abs(e.movementX)+Math.abs(e.movementY)<3))return
+ clear94()
+ if(playing&&!document.pointerLockElement){pause();e.stopImmediatePropagation()}
+},true)
+function stick94(g,i){
+ const x=g.axes[i]||0,y=g.axes[i+1]||0,m=Math.hypot(x,y),dz=opts94.dead*.01
+ const f=m<=dz?0:Math.min(1,(m-dz)/(1-dz))/m
+ return [x*f,y*f]
+}
+function event94(type,button=0,dx=0,dy=0){
+ menuMouse75({pad:true,type,target:view.canvas,button,buttons:pad94.last[0]?1:0,movementX:dx,movementY:dy,deltaY:dy,stopImmediatePropagation(){},preventDefault(){}})
+}
+function poll94(now){
+ const p=pad94,dt=Math.min(.05,Math.max(0,(now-p.time)/1000));p.time=now
+ if(document.hidden||!document.hasFocus()||!navigator.getGamepads)return
+ let pads
+ try{pads=Array.from(navigator.getGamepads()).filter(g=>g?.mapping==='standard')}catch{return}
+ const g=pads.find(g=>g.index===p.index)||pads.find(g=>g.buttons.some(b=>b.pressed))||pads[0]
+ if(!g){lost94();return}
+ if(p.index!==g.index){lost94();p.index=g.index;p.last=[]}
+ const b=g.buttons.map(v=>v.pressed||v.value>.35),old=p.last,hit=i=>b[i]&&!old[i],up=i=>!b[i]&&old[i]
+ p.last=b
+ const [x,y]=stick94(g,0),[u,v]=stick94(g,2)
+ if(!p.active){
+  if(!b.some((val,i)=>hit(i))&&Math.max(Math.abs(x),Math.abs(y),Math.abs(u),Math.abs(v))<.42)return
+  if(waiting||locking)return
+  p.active=true;edgeTurn=0
+  if(!playing&&!screen&&!roomTab){const r=$('start').getBoundingClientRect();mx75=r.x+r.width/2;my75=r.y+r.height/2}
+  point75()
+ }
+ if($('wipe').open){if(hit(1))$('wipe').close();return}
+ if(!playing){
+  p.move={};p.btn={};p.crouch=0;p.run=false
+  if(hit(1)||hit(9)||hit(8)&&screen==='atlas'){
+   down75=null
+   if(roomTab||screen)press('Escape',true,{preventDefault(){}})
+   else if(hit(9))$('start').click()
+   point75();return
+  }
+    if(screen==='craft'&&!handDrag&&(hit(4)||hit(5))){
+   const tabs=[...document.querySelectorAll('.packnav [data-tab]')].filter(t=>t.offsetWidth&&!t.disabled)
+   if(tabs.length)tabs[(tabs.findIndex(t=>t.dataset.tab===packTab)+tabs.length+(hit(5)?1:-1))%tabs.length].click()
+   point75();return
+  }
+  if(screen==='craft'&&hit(3)&&!handDrag&&['box','trunk'].includes(packTab)){takeAll();return}
+  if(screen!=='atlas'){
+   const direction=[12,13,14,15].find(i=>b[i])
+   if(direction&&(hit(direction)||now>p.repeat)){step94(direction);p.repeat=now+(hit(direction)?330:130)}
+  }
+{
+   const speed=dt*opts94.cursor*.01*Math.max(820,innerWidth*.85)*Math.hypot(x,y)
+   let dx=x*speed+(Number(b[15])-Number(b[14]))*dt*(screen==='atlas'?145:0),dy=y*speed+(Number(b[13])-Number(b[12]))*dt*(screen==='atlas'?145:0)
+   if(dx||dy)event94('mousemove',0,dx,dy)
+   else if(cursor75.hidden)point75()
+   if(v)event94('wheel',0,0,v*dt*970)
+   if(hit(0))event94('mousedown')
+   if(up(0)&&down75)event94('mouseup')
+   if(hit(2)){event94('mousedown',2);event94('mouseup',2)}
+  }
+  return
+ }
+ cursor75.hidden=true
+ if(hit(9)){pause();return}
+ const action=(k,d)=>{if(cfg.bind[k])press(cfg.bind[k],d,{preventDefault(){}})}
+ const tap=k=>{action(k,true);action(k,false)}
+ if(wheelHold?.items){p.move={};p.crouch=0;
+  if(hit(1))return endWheel()
+  if(Math.hypot(u,v)>.23)wheelMove({movementX:u*130-wheelHold.x,movementY:v*130-wheelHold.y})
+  if(up(3))action('use',false)
+  return
+ }
+ if(hit(10))p.run=!p.run
+ if(Math.hypot(x,y)<.1)p.run=false
+ p.move=x||y?{stickX:x,stickZ:y,forward:y<-.12,back:y>.12,left:x<-.12,right:x>.12,run:p.run||!!keys.run}:{}
+ const rate=dt*opts94.look*Math.PI/180*Math.hypot(u,v)*(b[6]&&aims73()?opts94.zoom*.01:1)
+ yaw-=u*rate;pitch=AV.clamp(pitch-v*rate*.78*(opts94.invert?-1:1),-1.45,1.45)
+ if(hit(4)||hit(5))choose((slot+(hit(4)?7:1))%8)
+ if(hit(1))p.crouch=now
+ if(p.crouch&&now-p.crouch>=360){tap('prone');p.crouch=0}
+ if(up(1)&&p.crouch){tap('crouch');p.crouch=0}
+ for(const [i,k] of [[12,'inventory'],[8,'atlas'],[3,'use'],[2,'reload'],[0,'jump'],[6,'ads'],[7,'fire'],[11,'melee'],[13,'band'],[14,'leanL'],[15,'leanR']]){
+  if(!playing)break
+  if(hit(i)){p.btn[i]=true;action(k,true)}
+  if(up(i)&&p.btn[i]){delete p.btn[i];action(k,false)}
+ }
+}
+function step94(dir){
+ const root=screen?$('modal'):roomTab?document.body:$('home')
+ let best,score=Infinity
+ for(const t of root.querySelectorAll('button:not(:disabled),input,select,[data-i]')){
+  const r=t.getBoundingClientRect()
+  if(!r.width||!r.height)continue
+  const x=r.x+r.width/2,y=r.y+r.height/2
+  const a=dir<14?y-my75:x-mx75,b=dir<14?x-mx75:y-my75
+  if(a*(dir%2?1:-1)<5||t.contains(document.elementFromPoint(mx75,my75)))continue
+  const cost=Math.abs(a)+Math.abs(b)*3
+  if(cost<score&&t.contains(document.elementFromPoint(x,y))){score=cost;best=[x,y]}
+ }
+ if(best)event94('mousemove',0,best[0]-mx75,best[1]-my75)
+}
+
+
+function key(k){if(pad94.active&&padNames94[k])return padNames94[k];return keyname(cfg.bind[k])}
 const cap=k=>'<kbd>'+key(k)+'</kbd>'
 function saveCfg(){
 saveKey(configKey,saveB?{...cfg,belt:load(configKey,{})?.belt,altBelt:cfg.belt}:cfg)
@@ -10382,7 +10515,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley93-'+c.toLowerCase()
+const inviteID=c=>'ashvalley94-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -10765,6 +10898,7 @@ function readInput(s,q,reliable){
   if(!p.online)AV.join(world,p.id,p.name)
   p.yaw=a;p.pitch=b;s.k={};s.k.aimGun=AV.guns[q.fx-1];p.pose73=Number.isInteger(q.pose73)&&q.pose73>0&&q.pose73<256?q.pose73:0;p.handFx=Number.isInteger(q.fx)&&q.fx>=0&&q.fx<254?q.fx:0
   for(let k of ['forward','back','left','right','run','ads','jump','leanL','leanR'])s.k[k]=q.keys?.[k]===true
+  for(let k of ["stickX","stickZ"])if(Number.isFinite(q.keys?.[k]))s.k[k]=AV.clamp(q.keys[k],-1,1)
  }
  if(reliable&&q.active&&p.online&&Array.isArray(q.actions)&&q.actions.length){
   let oldA=p.yaw,oldB=p.pitch
@@ -11038,7 +11172,7 @@ function swingByte(){
  if(i<0)return AV.guns.indexOf(held())+1
  return 11+i*9+(strike?Math.round(AV.clamp((performance.now()-strike.start)/strike.length,0,1)*8):8)
 }
-function controls(){return {...keys,aimGun:armed()?held():null,ads:!!keys.ads&&aims73()}}
+function controls(){return {...keys,...padMove94(),aimGun:armed()?held():null,ads:!!keys.ads&&aims73()}}
 function sync(force=false){
  if(!lan||!remote?.live)return
  let s=remote,now=performance.now(),active=playing||screen==='craft'||screen==='atlas'||screen==='trade47'||screen==='hub46'
@@ -11394,7 +11528,7 @@ if(lan){
 }
 else{me.online=true;me.yaw=yaw;me.pitch=pitch;AV.action(world,me,a);events();if(screen==='craft')updateCards()}
 }
-function pause(){
+function pause(){if(pad94.active){document.exitPointerLock?.();setTimeout(point75,0)}
 stow73();releaseShortcuts()
 endWheel()
 playing=false;freeMouse=false;edgeTurn=0;view.canvas.style.cursor='';keys={};queue=[];locking=false;if(!lan){if(me.vehicle)AV.park(world,me);me.online=false}
@@ -11408,7 +11542,7 @@ cursor75.innerHTML='<svg viewBox="0 0 23 28"><path d="M1 1L20 15L12 16L17 25L12 
 cursor75.hidden=true;document.body.append(cursor75)
 let mx75=innerWidth/2,my75=innerHeight/2,down75,hover75
 function menu75(){return ['craft','atlas','trade47','hub46'].includes(screen)}
-function virtual75(){return menu75()&&!playing&&document.pointerLockElement===view.canvas&&!$('modal').hidden}
+function virtual75(){return pad94.active&&!playing|| menu75()&&!playing&&document.pointerLockElement===view.canvas&&!$('modal').hidden}
 function point75(){
  cursor75.hidden=!virtual75()
  hover75?.classList.remove('over75')
@@ -11422,7 +11556,7 @@ function point75(){
  return t
 }
 function menuMouse75(e){
- if(!virtual75()||e.target!==view.canvas&&e.type!=='wheel'&&!e.isTrusted)return
+ if(pad94.active&&!e.pad)return;if(!virtual75()||e.target!==view.canvas&&e.type!=='wheel'&&!e.isTrusted)return
  e.stopImmediatePropagation();e.preventDefault()
  if(e.type==='mousemove'){mx75+=e.movementX;my75+=e.movementY}
  const target=point75()
@@ -11501,7 +11635,7 @@ $('leaveLock').onclick=()=>{
  $('captureHelp').hidden=true
  screen='';$('modal').hidden=true;pause()
 }
-function lock(){
+function lock(){if(pad94.active&&(!remote||lan)){ac??=new AudioContext({latencyHint:"interactive"});initAudio();ac.resume().catch(()=>{});return enter(false)}
  if(locking)return
  if(document.pointerLockElement===view.canvas)return enter(false)
 if(remote&&!lan)return openPair('guest')
@@ -11534,7 +11668,7 @@ document.onpointerlockchange=()=>{
  else{point75();if(menu75()){endDrag();releaseShortcuts()}else if(playing)pause()}
 }
 $('start').onclick=lock
-onblur=()=>{keys={};if(playing){if(freeMouse)pause();else document.exitPointerLock()}}
+onblur=()=>{keys={};if(playing){if(freeMouse||!document.pointerLockElement)pause();else document.exitPointerLock()}}
 
 
 let hubStamp46='',hubId46=0
@@ -11688,7 +11822,7 @@ $('invert').checked=cfg.invert;$('invert').onchange=()=>{cfg.invert=$('invert').
   slider.value=cfg.mix[k];value.textContent=slider.value+'%'
   slider.oninput=()=>{cfg.mix[k]=Number(slider.value);value.textContent=slider.value+'%';setLevels();saveCfg()}
  }
-}else if(type==='bind'){
+}else if(type==='bind'){settings94(body);
 $('hint').textContent='ボタンを選んでキーかマウスボタンを入力。重複時は交換、Esc で取消。'
 let div=document.createElement('div');div.className='binds';body.append(div)
 for(let k of Object.keys(labels)){
@@ -12609,6 +12743,7 @@ body.oncontextmenu=quickRight
 drawn='';updateCards()
 }
 function updateCards(){
+ if(pad94.active&&screen==='craft')$('hint').textContent='A 決定・ドラッグ　 X クイック移動　 LB / RB タブ　 B 戻る'
 if(!$('packMain')||handDrag)return
 let p=me
 
@@ -12989,7 +13124,7 @@ drawn='';updateCards()
 function healthText(p){return (p.bleed>0?'出血 '+Math.ceil(p.bleed)+'秒　':'')+(p.infection>0?'感染 '+Math.ceil(p.infection)+'%　':'')+(AV.reduction(p)?'防御 '+AV.reduction(p)+'%':'')}
 
 
-function closePanel(){
+function closePanel(){if(pad94.active)setTimeout(point75,0);
 if(screen==='trade47'||screen==='atlas'||screen==='hub46')return lock()
 if(screen==='craft'){
 endDrag()
@@ -13004,7 +13139,7 @@ $('tabAudio').onclick=()=>panel('audio')
 $('tabKeys').onclick=()=>panel('bind')
 $('guide').onclick=()=>panel('guide')
 $('close').onclick=$('done').onclick=closePanel
-$('reset').onclick=()=>{if(screen==='audio'){cfg.mix={...defaultMix};setLevels()}else if(screen==='aim')Object.assign(cfg,aimDefaults);else cfg.bind={...defaults};saveCfg();panel(screen)}
+$('reset').onclick=()=>{if(screen==='audio'){cfg.mix={...defaultMix};setLevels()}else if(screen==='aim')Object.assign(cfg,aimDefaults);else {cfg.bind={...defaults};Object.assign(opts94,{look:170,zoom:45,dead:16,cursor:85,invert:0});saveKey('av-pad94',opts94)}saveCfg();panel(screen)}
 function bind(code){
 if(!code||code==='Unidentified'||code==='MetaLeft'||code==='MetaRight')return
 let k=waiting,used=Object.keys(cfg.bind).find(a=>cfg.bind[a]===code)
@@ -13190,7 +13325,7 @@ onmousedown=e=>{suppress=!!waiting;press('Mouse'+e.button,true,e)}
 addEventListener('click',e=>{if(suppress){suppress=false;e.stopImmediatePropagation();e.preventDefault()}},true)
 onmouseup=e=>press('Mouse'+e.button,false,e)
 oncontextmenu=e=>{if(playing||waiting)e.preventDefault()}
-onmousemove=e=>{if(wheelMove(e))return;if(playing&&me.hp>0){if(freeMouse)edgeTurn=e.clientX<14?1:e.clientX>innerWidth-14?-1:0;let speed=cfg.sens*.022*Math.PI/180*(keys.ads&&aims73()?cfg.ads*Math.tan(cfg.fov*AV.zoom39(held(),me.gear?.[held()])*Math.PI/360)/Math.tan(cfg.fov*Math.PI/360):1);yaw-=e.movementX*speed;pitch=AV.clamp(pitch-e.movementY*speed*(cfg.invert?-1:1),-1.45,1.45)}}
+onmousemove=e=>{if(pad94.active)return;if(wheelMove(e))return;if(playing&&me.hp>0){if(freeMouse)edgeTurn=e.clientX<14?1:e.clientX>innerWidth-14?-1:0;let speed=cfg.sens*.022*Math.PI/180*(keys.ads&&aims73()?cfg.ads*Math.tan(cfg.fov*AV.zoom39(held(),me.gear?.[held()])*Math.PI/360)/Math.tan(cfg.fov*Math.PI/360):1);yaw-=e.movementX*speed;pitch=AV.clamp(pitch-e.movementY*speed*(cfg.invert?-1:1),-1.45,1.45)}}
 // World positions increase east (+X) and south (+Z). The display is north-up.
 let atlasTick=0,atlasLayer,atlasWorld,atlasRevision=-1
 const pins=new WeakMap()
@@ -13854,7 +13989,7 @@ try{view=makeView()}catch(e){$('homeStatus').textContent='3D描画を初期化�
 saveCfg();status();followInvite()
 let lastTime=performance.now(),lastHud=0,lastBackdrop=-1000
 let nextSelect39=0
-function frame(now){if(screen==='trade47'&&now>next47){next47=now+140;shop47()}if(screen==='hub46')refresh46()
+function frame(now){poll94(now);if(screen==='trade47'&&now>next47){next47=now+140;shop47()}if(screen==='hub46')refresh46()
 beltProfile()
 if(playing&&now>nextSelect39&&binding(slot)?.j>=0){nextSelect39=now+300;selectBelt(slot)}
  score44();worldAudio();updateEngine()
