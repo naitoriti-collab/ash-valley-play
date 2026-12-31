@@ -988,7 +988,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.07 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.08 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -4965,11 +4965,12 @@ function farmAction63(w,p,k){
   if(h?.t!==1||h.ny!==1||!edit(w,h.i,2))return
   p.herb++;return tell(p,'薬草 +1　'+seedDrop63(p))
  }
- if(Object.hasOwn(vessels63,k)){
+ const partial108=k==='mud107a'||k==='mud107b'
+ if(Object.hasOwn(vessels63,k)&&!(partial108&&plotHit63(w,p))){
   if(!(p[k]>0))return
   if(takeRain66(w,p,k))return
-  if(!water63(w,p))return tell(p,'川岸から水面を狙ってください')
-  let dirty=vessels63[k][0];p[k]--;p[dirty]++
+  if(!water63(w,p))return tell(p,partial108?'畑・川の水面・雨水タンクを狙ってください':'川岸から水面を狙ってください')
+  let dirty=vessels63[k][0];p[k]--;p[dirty]++;if(partial108){reconcile(p,'bag');return tell(p,'汚水バケツを満タンにしました（3/3）')}
   return tell(p,farm63[dirty][0]+' +1　焚き火で煮沸できます')
  }
  const o=plotHit63(w,p)
@@ -5066,7 +5067,7 @@ function takeRain66(w,p,k){
  if(!o)return false
  let [dirty,n]=vessels63[k]
  if(!(o.water66>=n))tell(p,'雨水が足りません　必要量 '+n)
- else{p[k]--;p[dirty]++;o.water66-=n;tell(p,farm63[dirty][0]+' +1　焚き火で煮沸できます')}
+ else{p[k]--;p[dirty]++;o.water66-=n;if(mud107.indexOf(k)>0){reconcile(p,'bag');tell(p,'汚水バケツを満タンにしました（3/3）　雨水 −'+n);return true}tell(p,farm63[dirty][0]+' +1　焚き火で煮沸できます')}
  return true
 }
 function manure66(w,g){
@@ -5690,8 +5691,8 @@ for(let i=1;i<=3;i++){
 const mud107=['pail63','mud107a','mud107b','mud63']
 for(let n=1;n<=3;n++){
  const k=mud107[n]
- if(n<3){fieldItems.push(k);cargo.push(k);materials.push(k)}
- farm63[k]=['汚水バケツ（'+n+'/3）','水やり残り'+n+'回。畑1区画につき1回分を使い、成長の残り時間を60%短縮。煮沸すると浄水'+n+'回分。']
+ if(n<3){fieldItems.push(k);cargo.push(k);materials.push(k);vessels63[k]=['mud63',3-n,'汚水バケツ（'+n+'/3）']}
+ farm63[k]=['汚水バケツ（'+n+'/3）',(n<3?'川・雨水タンクで満タンにできます。':'')+'水やり残り'+n+'回。畑1区画につき1回分を使い、成長の残り時間を60%短縮。煮沸すると浄水'+n+'回分。']
 }
 farm63.pail63[1]='川や雨水タンクで採水。煮沸すると飲用・クラフト用の浄水3回分。'
 function bucketStock105(p,stock){
@@ -11058,7 +11059,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley107-'+c.toLowerCase()
+const inviteID=c=>'ashvalley108-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -12983,7 +12984,7 @@ function handHUD(p,preview,hint){
   if(g&&AV.roles73[g.role73])hint=AV.roles73[g.role73][0]+'　'+AV.roles73[g.role73][5]
  }
  if(k==='net67'){let target=AV.target67(world,{...p,yaw,pitch});action=cap('fire')+' 捕獲';hint=target?AV.beasts50[target.kind][0]+' を捕獲':'野生動物を狙う　14 m以内'}
- if(AV.hand63(k))action=cap('fire')+(AV.vessels63[k]?' 水をくむ':AV.seeds63[k]?' 種まき':k==='fert66'?' 肥料をまく':' 水やり')
+ if(AV.hand63(k))action=cap('fire')+(AV.vessels63[k]&&AV.mud107.indexOf(k)>0?' 水やり・補充':AV.vessels63[k]?' 水をくむ':AV.seeds63[k]?' 種まき':k==='fert66'?' 肥料をまく':' 水やり')
  if(!armed())$('ammo').innerHTML='<div class="handName">'+titleOf(k)+(v?.dig||k==='club'?'':'　× '+count(k))+'</div>'+action
  if(AV.bow73(k)||AV.throwable(k))$('ammo').innerHTML=chargeInfo73(k)
  if(isEquipment(k)){
@@ -12997,7 +12998,10 @@ function handHUD(p,preview,hint){
  $('toolbelt').innerHTML=(p.prone?'<b>伏せ　</b>':p.crouch?'<b>しゃがみ　</b>':'')+msg+belt(false)
  if(!p.vehicle){
   const aim={...p,yaw,pitch},hit=AV.solidHit(world,aim,4)
-  if(AV.vessels63[k])return AV.water63(world,aim)?cap('fire')+' 汚水をくむ':'川岸から水面を狙う'
+  if(AV.vessels63[k]&&AV.mud107.indexOf(k)>0){
+   if(hit?.t===24&&world.parts.some(o=>o.i===-hit.i-1000&&o.id==='tank66'))return cap('use')+' 満タンにする（雨水 '+AV.vessels63[k][1]+'）'
+   if(hit?.t!==24&&AV.water63(world,aim))return cap('use')+' 汚水バケツを満タンにする'
+  }else if(AV.vessels63[k])return AV.water63(world,aim)?cap('fire')+' 汚水をくむ':'川岸から水面を狙う'
   if(hit?.t===24){const o=AV.plotHit63(world,aim);if(o)return cap('use')+' '+AV.plotText63(world,o)}
   if(hit?.t===1&&hit.ny===1)hint+= '　'+cap('use')+' 草を刈る（種 5%）'
  }
@@ -14680,7 +14684,7 @@ hint=handHUD(p,preview,hint)
 let focus=stationFocus()
 if(!focus&&a?.type==='merchant')hint=cap('use')+' <b>トレーダー</b>　売買する'
 if(!focus&&a?.type==='core')hint=cap('use')+' <b>拠点コア</b>　'+w.core+' / '+a.o.max+'　管理・長押しで修理／回収'
-if(focus?.id==='pen67')hint=cap('use')+' 飼育小屋　'+AV.total67(focus)+' / 4　糞 '+(focus.dung67||0);else if(focus?.id==='tank66'||focus?.id==='spray66')hint=AV.report66(w,focus)+(focus.id==='tank66'&&AV.vessels63[held()]?'　'+cap('fire')+' 採水':'')
+if(focus?.id==='pen67')hint=cap('use')+' 飼育小屋　'+AV.total67(focus)+' / 4　糞 '+(focus.dung67||0);else if(focus?.id==='tank66'||focus?.id==='spray66')hint=AV.report66(w,focus)+(focus.id==='tank66'&&AV.vessels63[held()]?'　'+cap('fire')+(AV.mud107.indexOf(held())>0?' 補充（雨水 '+AV.vessels63[held()][1]+'）':' 採水'):'')
 else if(focus?.id==='plot63')hint=AV.plotHit63(w,{...p,yaw,pitch})?cap('use')+' '+AV.plotText63(w,focus):'畑の土を狙う';else if(focus?.bag56||focus?.rare56)hint=cap('use')+' '+focus.label+'　開く';else if(focus?.id==='bed56')hint=(focus.owner56===me.id?'寝袋　自分の復活地点':'寝袋')+'　'+cap('use')+' 長押しで回収'
 else if(focus)hint=cap('use')+' <b>'+focus.label+'</b>　'+(AV.lights100[focus.id]?(focus.dark100?'点灯':'消灯'):focus.id==='chest'?'開く':focus.id==='mill58'?'分解':focus.id==='camp50'?'調理':focus.id==='forge'?'精錬':'装備を製作')+'　'+focus.hp+' / '+focus.max+'　'+cap('use')+' 長押しで整備'
 let vehicle=AV.focusRide(w,p)
