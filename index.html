@@ -1015,7 +1015,7 @@ body.playing112 canvas{cursor:none}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.13 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.14 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -5928,7 +5928,7 @@ if(!o.road70&&Math.random()<(bag53?.18:.08))a.push(['cash47',2+Math.floor(Math.r
 if(o.kind87==='barn')a.push([Math.random()<.5?'wood':'parts',2])
 if(o.tier87>=4&&Math.random()<(o.tier87===5?.26:.14)+(o.y>=12?.14:0))a.push(supply71(o.facility71,true))
 if(o.final72)prize72(a,o)
-if(o.lot72)for(const g of w.mobs)if(g.lot72===o.lot72&&Math.abs(g.y-o.y)<2.5)g.alarm72=true
+
 w.chests[i]=cleanCells(a,'box');w.used[i]=-1;if(!w.chests[i].some(Boolean))depleted111(w,i);award(p,8)
 }
 p.boxId=i
@@ -6376,12 +6376,25 @@ function hears82(w,g,p){
  const step=footsteps82.get(p)
  return step&&step.end>=w.t&&Math.abs(g.y-step.y)<1.15&&dist(g,step)<=step.r
 }
-function wakeNearby83(w,p,r,work){
+const searches114=new WeakMap()
+function searchLevel114(p){return p.prone?.2:p.crouch?.3:1}
+function searchNoise114(w,p,id,part){
+ if(!Number.isSafeInteger(id)||p.grace>w.t||p.vehicle)return
+ if(part){
+  const o=w.parts.find(v=>v.i===id&&v.id==='chest'&&v.hp>0)
+  if(!o||o.bag56||chest112(o)!==0||!canLoad(w,p,o))return
+ }else if(search112(w,id)!==0||!reach49(w,p,id,2.85))return
+ const r=10*searchLevel114(p),prev=searches114.get(p)
+ if(prev?.end>w.t&&prev.r>=r&&prev.at+.18>w.t)return
+ searches114.set(p,{x:p.x,y:p.y,z:p.z,at:w.t,end:w.t+.62,r})
+ wakeNearby83(w,p,r,true,true)
+}
+function wakeNearby83(w,p,r,work,search=false){
  if(p.grace>w.t||p.hp<=0)return
  const candidates=[]
  for(const g of w.mobs){
   if(!g.hide72||g.hp<=0||Math.abs(g.y-p.y)>1.6)continue
-  const reach=g.sleep82?(work?r*.12:r*.13):(work?r*.17:r*.18)
+  const reach=search?r*(g.sleep82?.45:.65):g.sleep82?(work?r*.12:r*.13):(work?r*.17:r*.18)
   const d=Math.hypot(dist(g,p),g.y-p.y)
   if(d>reach)continue
   const blocked=!sight(w,g,p,true)
@@ -6476,6 +6489,12 @@ function seek(w,g,ps,night,b){
    let facing=((p.x-g.x)*Math.sin(g.angle)+(p.z-g.z)*Math.cos(g.angle))/(r||1)
    if(r<range&&r<best&&(known||facing>-.24||r<3.2)&&sight(w,g,p)){seen=p;best=r}
    const echo=p.echo?.end>w.t?p.echo:null
+   const rustle=searches114.get(p)
+   if(rustle?.end>w.t&&dist(g,rustle)<rustle.r){
+    const distance=Math.hypot(dist(g,rustle),2.5*(g.y-rustle.y))
+    const score=rustle.r*(sight(w,g,rustle,true)?1:.45)-distance
+    if(score>volume){volume=score;heard=rustle}
+   }
    for(let source of [echo,p.moving?p:null]){
     if(!source)continue
     let loud=source===p?(p.vehicle?(p.noise>w.t?43:12):p.prone?1:p.crouch?2:p.running?17:6):source.r
@@ -6912,6 +6931,7 @@ if(act==='stack')return stack(w,p,i,rot)
 if(act==='pluck74')return recover74(w,p,i)
 if(act==='pickup')return collectLoot(w,p,i)
 if(act==='grid')return manage(w,p,i)
+if(act==='rustle114')return searchNoise114(w,p,i,rot===true)
 if(act==='inspect112'){
  const c=w.parts.find(o=>o.i===i&&o.id==='chest'&&o.hp>0)
  if(c&&canLoad(w,p,c))c.searched112=true
@@ -7242,7 +7262,7 @@ for(const r of recipes){
  if(r.id==='meal'&&!r.station){r.station='camp50';r.category='料理'}
  if(r.station==='camp50')r.cost[materials.indexOf('wood')]=0
 }
-return {search112,chest112,mud107,buckets105,bucketStock105,cupKey102,cups101,empty101,filled101,lights100,lit100,drinks98,patches97,available97,gather97,woodland97,ailments92,treatments92,restore92,perks90,menu90,active90,restore90,product89,retain88,crop88,district86,overRoad85,lane85,centre85,protect85,preserve84,cleanPins74,focus74,update74,bow73,bows73,arrow73,arrows73,getArrow73,roles73,plan72,preserve72,front71,preserve70,books69,goods68,manuals68,meds68,knows68,goods67,animals67,feed67,target67,near67,total67,gear66,report66,raining66,exposed66,crops65,farm63,seeds63,vessels63,plotText63,plotHit63,hand63,water63,junk58,yield58,names58,available57,sites56,ammo55,calib55,weapons55,auto55,shells55,food50,edible50,nutrition50,beasts50,wild50,nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
+return {searchLevel114,search112,chest112,mud107,buckets105,bucketStock105,cupKey102,cups101,empty101,filled101,lights100,lit100,drinks98,patches97,available97,gather97,woodland97,ailments92,treatments92,restore92,perks90,menu90,active90,restore90,product89,retain88,crop88,district86,overRoad85,lane85,centre85,protect85,preserve84,cleanPins74,focus74,update74,bow73,bows73,arrow73,arrows73,getArrow73,roles73,plan72,preserve72,front71,preserve70,books69,goods68,manuals68,meds68,knows68,goods67,animals67,feed67,target67,near67,total67,gear66,report66,raining66,exposed66,crops65,farm63,seeds63,vessels63,plotText63,plotHit63,hand63,water63,junk58,yield58,names58,available57,sites56,ammo55,calib55,weapons55,auto55,shells55,food50,edible50,nutrition50,beasts50,wild50,nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
 })()
 
 const $=id=>document.getElementById(id),T=THREE
@@ -11160,7 +11180,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley113-'+c.toLowerCase()
+const inviteID=c=>'ashvalley114-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -13278,7 +13298,7 @@ function equipmentHelp(k){
 let trunkID=0,boxIndex=-1,selected={z:'bag',i:0},batchSize=1,onlyReady=false,handDrag=null
 const currentTrunk=()=>AV.rideBy(world,trunkID)||world.parts.find(o=>o.id==='chest'&&o.i===trunkID)
 let rummage113=null
-function rustle113(kind){
+function rustle113(kind,level=AV.searchLevel114(me)){
  if(!bus||!noise)return
  const start=ac.currentTime
  for(let i=0;i<3;i++){
@@ -13287,13 +13307,13 @@ function rustle113(kind){
   bp.type='bandpass';bp.Q.value=.8
   bp.frequency.setValueAtTime(900+Math.random()*2100,t)
   bp.frequency.exponentialRampToValueAtTime(420+Math.random()*600,t+.104)
-  gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.14+Math.random()*.12,t+.018)
+  gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(level*(.14+Math.random()*.12),t+.018)
   gain.gain.exponentialRampToValueAtTime(.0001,t+.124)
   src.connect(bp).connect(gain).connect(bus);src.start(t,Math.random()*.05);src.stop(t+.13)
  }
- if(kind===0)playFx('wood',.19,1.24,0,0,3000)
- if(kind===1)playFx('steel',.12,1.55,.04,0,5100)
- if(kind===2)clickMetal(.01,1950,.24,.085)
+ if(kind===0)playFx('wood',.19*level,1.24,0,0,3000)
+ if(kind===1)playFx('steel',.12*level,1.55,.04,0,5100)
+ if(kind===2)clickMetal(.01,1950,.24*level,.085)
 }
 function stopSearch113(){
  if(!rummage113)return
@@ -13318,8 +13338,7 @@ function startSearch113(o,part=false){
  if(!playing||me.hp<=0||rummage113)return
  stow73();strike=null;keys.fire=keys.ads=false
  if(info==='探索を中止しました')until=0
- rummage113=job
- $('searchName113').textContent=(o.label||'補給箱')+' を探索中'
+ job.name=o.label||'補給箱';rummage113=job
  $('searchCancel113').textContent=key('use')+' で中止'
  $('search113').hidden=false;$('prompt').style.visibility='hidden'
  updateSearch113(job.start)
@@ -13334,11 +13353,17 @@ function updateSearch113(now){
  }
  const fraction=AV.clamp((now-job.start)/job.duration,0,1)
  if(fraction>=1||(job.part?AV.chest112(o):AV.search112(world,job.id))!==0){
-  stopSearch113();clickMetal(0,1430,.31,.095);bodyTone(228,100,.14,.13)
+  const volume=AV.searchLevel114(me);stopSearch113();clickMetal(0,1430,.31*volume,.095);bodyTone(228,100,.14*volume,.13)
   return showContainer113(job)
  }
  $('searchBar113').style.transform='scaleX('+fraction+')'
- if(now>=job.start+job.step*245)rustle113(job.step++%3)
+ if(now>=job.start+job.step*245){
+  const volume=AV.searchLevel114(me)
+  if(job.step%2===0||job.level!==volume)send('rustle114',job.id,job.part)
+  job.level=volume
+  $('searchName113').textContent=(job.name||'収納')+(volume<1?' を静かに探索中':' を探索中')
+  rustle113(job.step++%3,volume)
+ }
 }
 function openTrunk(v){
  if(!v||!AV.canLoad(world,me,v))return note(me.vehicle?'停車してから荷台を開いてください':'使用中の車両です')
