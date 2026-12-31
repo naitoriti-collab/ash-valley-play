@@ -629,7 +629,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.88 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.89 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -3019,7 +3019,7 @@ p.boxId=-1;return
 if(a.t===24){
 let at=w.parts.findIndex(o=>o.i===-i-1000)
 if(at<0)return
-if(occupied67(w.parts[at]))return tell(p,'動物と餌と糞を取り出してください');if(w.parts[at].seed63)return tell(p,'収穫してから畑を回収してください');if(w.parts[at].bonus)return;if(w.parts[at].id==='hub')return tell(p,'コアは特殊操作の回収で移設できます')
+if(occupied67(w.parts[at]))return tell(p,'動物・餌・生産物・糞を取り出してください');if(w.parts[at].seed63)return tell(p,'収穫してから畑を回収してください');if(w.parts[at].bonus)return;if(w.parts[at].id==='hub')return tell(p,'コアは特殊操作の回収で移設できます')
 if(busy40(w.parts[at]))return tell(p,'製作予約・完成品・燃料を空にしてください')
 if(w.parts[at].id==='chest'&&w.parts[at].cells.some(Boolean))return tell(p,'中身を取り出してから回収してください')
 let part=w.parts.splice(at,1)[0]
@@ -3831,8 +3831,8 @@ function cookRecipes50(){
 
 
 
-const beasts50={4:['シカ',1.14,.36,.69,1.39,6,3,2],5:['イノシシ',.81,.36,.57,.59,10,4,2],6:['ウサギ',.37,.18,.26,.32,2,1,0],7:['ゾンビ犬',.76,.29,.53,.69,5,0,0]}
-const wild50=g=>g.kind>=4&&g.kind<=6
+const beasts50={8:['牛',1.46,.48,.88,1.38,14,6,3],9:['豚',.85,.38,.64,.74,9,5,1],10:['鶏',.66,.21,.29,.55,2,1,0],11:['羊',1.03,.39,.59,.93,7,3,1],4:['シカ',1.14,.36,.69,1.39,6,3,2],5:['イノシシ',.81,.36,.57,.59,10,4,2],6:['ウサギ',.37,.18,.26,.32,2,1,0],7:['ゾンビ犬',.76,.29,.53,.69,5,0,0]}
+const wild50=g=>g.kind>=4&&g.kind<=11&&g.kind!==7
 function crop88(w,p){
  if(p.vehicle||p.y>3||p.y<-.6)return
  const s=state(w),k=chunkOf(Math.floor(p.x),Math.floor(p.z))
@@ -3872,9 +3872,9 @@ function livestock88(w,ps){
   const key='barn:'+o.x+','+o.z
   if(w.used[key]>w.t||w.mobs.some(g=>g.barn88===key))continue
   w.used[key]=w.t+4320
-  if(Math.random()>=.42)continue
-  const plan=plan72(o.x,o.z,keep),kind=Math.random()<.6?6:5
-  let left=kind===6?2:1
+  if(Math.random()>=.64)continue
+  const plan=plan72(o.x,o.z,keep),kind=[8,9,10,11,8,9,10,11,5,6][Math.floor(Math.random()*10)]
+  let left=kind>=8||kind===6?2:1
   for(let u=-4;u<=4&&left;u+=2)for(let v of [-3,2]){
    const x=o.x+u+.5,z=o.z+v+.5
    if(!left||!plan.has(Math.floor(x),Math.floor(z),0)||!voxel(w,Math.floor(x),-1,Math.floor(z))||!voxel(w,Math.floor(x),3,Math.floor(z))||block(w,x,z,.42,0)||ps.some(q=>dist(q,{x,z})<4)||w.mobs.some(g=>dist(g,{x,z})<1)||plan.loot.some(q=>dist(q,{x,z})<1))continue
@@ -3909,7 +3909,7 @@ function wander50(w,g,ps,d){
  let nearest=null,r=45
  for(let p of ps)if(p.hp>0&&dist(g,p)<r){r=dist(g,p);nearest=p}
  const charge=g.kind===5&&g.alert>w.t&&nearest&&r<14&&!(nearest.grace>w.t)
- if(charge||nearest&&r<(g.kind===5?4:10)||g.alert>w.t&&nearest){
+ if(charge||nearest&&r<(g.kind>=8?1.65:g.kind===5?4:10)||g.alert>w.t&&nearest){
   g.angle=Math.atan2(nearest.x-g.x,nearest.z-g.z)+(charge?0:Math.PI)
   if(charge&&r<1.28&&Math.abs(g.y-nearest.y)<1.2&&sight(w,g,nearest,true)){
    if(g.cd<=0&&!(nearest.safeHit>w.t)){
@@ -3921,7 +3921,7 @@ function wander50(w,g,ps,d){
   g.roam50=w.t+2+Math.random()*4;g.walk50=w.t+Math.random()*2.5;g.angle+=Math.random()*3-1.5
  }else if(g.walk50<w.t)return
  if(g.home88&&!charge&&dist(g,g.home88)>2.7)g.angle=Math.atan2(g.home88.x-g.x,g.home88.z-g.z)
- let step=d*(g.slow>0?.2:1)*(charge?4.15:r<10||g.alert>w.t?g.kind===4?5.8:4.2:.8)
+ let step=d*(g.slow>0?.2:1)*(charge?4.15:g.kind>=8&&!(g.alert>w.t)?r<1.65?1.3:.55:r<10||g.alert>w.t?g.kind===4?5.8:4.2:.8)
  let dx=step*Math.sin(g.angle),dz=step*Math.cos(g.angle),x=g.x+dx,z=g.z+dz
  if(block(w,x,z,.34,g.y)&&!block(w,x,z,.34,g.y+1)&&g.vy===0)g.y+=1
  if(block(w,x,z,.34,g.y)||!block(w,x,z,.3,g.y-1.5,1.51)){g.angle+=1.8;return}
@@ -4562,8 +4562,10 @@ function manure66(w,g){
 
 fieldItems.push(...Object.keys(gear66))
 
-const animals67={deer67:4,boar67:5,hare67:6}
-const goods67={net67:['捕獲網','ベルトから野生のシカ・イノシシ・ウサギを狙う。射程14 m。捕獲成功時に1個消費。'],pen67:['飼育小屋','平らな3×3マスに設置。1種4匹まで。同種の成獣2匹と作物で繁殖。']}
+const product89={cow89:'milk89',pig89:'truffle89',hen89:'egg89',sheep89:'wool89'}
+const yields89=Object.values(product89)
+const animals67={cow89:8,pig89:9,hen89:10,sheep89:11,deer67:4,boar67:5,hare67:6}
+const goods67={wool89:['羊毛','飼育小屋の羊から回収。毛糸や寝袋の材料。'],yarn89:['毛糸','羊毛から紡いだ糸。布・包帯・寝袋・捕獲網の材料。'],net67:['捕獲網','ベルトから家畜や野生動物を狙う。射程14 m。捕獲成功時に1個消費。'],pen67:['飼育小屋','平らな3×3マスに設置。1種4匹まで。牛乳・卵・羊毛・トリュフを生産。同種の成獣2匹と作物で繁殖。']}
 for(let [k,id] of Object.entries(animals67))goods67[k]=['捕獲した'+beasts50[id][0],'飼育小屋を開いて入居させます。']
 const feed67=['carrot65','greens65','corn50','squash65','wheat65','fruit50','melon65','cuke65']
 function install67(){
@@ -4593,7 +4595,7 @@ function capture67(w,p){
  tell(p,beasts50[g.kind][0]+'を捕獲　飼育小屋に移せます')
 }
 const total67=o=>(o.adult67||0)+(o.young67||[]).length
-const occupied67=o=>o.id==='pen67'&&!!(total67(o)||o.dung67||o.feed67)
+const occupied67=o=>o.id==='pen67'&&!!(total67(o)||o.dung67||o.feed67||yields89.some(k=>o.goods89?.[k]>0))
 const near67=(p,o)=>o?.id==='pen67'&&o.hp>0&&distance41(p,o)<=3.5
 function tickPen67(w,o){
  const n=total67(o)
@@ -4604,6 +4606,16 @@ function tickPen67(w,o){
  let need=n
  for(let k of feed67)if(need&&o.bin67[k]){let take=Math.min(need,o.bin67[k]);need-=take;o.bin67[k]-=take}
  o.dung67=Math.min(40,(o.dung67||0)+n)
+ const item=product89[o.pet67]
+ if(item&&o.adult67){
+  const bin=o.goods89??={}
+  const interval=item==='truffle89'?3:item==='wool89'?2:1
+  const ticks=o.progress89??={}
+  ticks[item]=(ticks[item]||0)+1
+  if(ticks[item]>=interval){
+   ticks[item]=0;bin[item]=Math.min(24,(bin[item]||0)+o.adult67)
+  }
+ }
  const pair=o.adult67>=2
  o.young67=o.young67.map(a=>a+1).filter(a=>{if(a<3)return true;o.adult67++;return false})
  if(pair&&n<4&&++o.breed67>=3){o.young67.push(0);o.breed67=0}
@@ -4622,6 +4634,10 @@ function penAction67(w,p,id,q){
   if(!(count>0))return
   p[k]-=count;o.feed67=(o.feed67||0)+count
   o.bin67??={};o.bin67[k]=(o.bin67[k]||0)+count
+ }else if(op==='yield89'&&yields89.includes(k)&&o.goods89?.[k]>0){
+  const count=o.goods89[k]
+  p[k]=(p[k]||0)+count;o.goods89[k]=0
+  reconcile(p,'bag');tell(p,(food50[k]?.[0]||goods67[k][0])+' ×'+count+' を回収')
  }else if(op==='collect'&&o.dung67>0){
   p.dung66+=o.dung67;tell(p,'動物の糞 ×'+o.dung67+' を回収');o.dung67=0
  }else if(op==='return'&&o.feed67){
@@ -4638,6 +4654,7 @@ function penAction67(w,p,id,q){
 function lost67(w,o){
  const cells=[]
  if(o.adult67)cells.push([o.pet67,o.adult67])
+ for(const k of yields89)if(o.goods89?.[k])cells.push([k,o.goods89[k]])
  if(o.dung67)cells.push(['dung66',o.dung67])
  for(let k of feed67)if(o.bin67?.[k])cells.push([k,o.bin67[k]])
  w.loot??=[]
@@ -4865,6 +4882,41 @@ for(let [id,a] of Object.entries(arrows73)){
  fieldItems.push(id);cargo.push(id)
  recipes.push({id,label:a.name,category:'弾薬',cost:materials.map(k=>a.bill[k]||0),qty:a.qty,seconds:1.5,desc:'全ての弓に対応。威力 ×'+a.mult+'　矢速 ×'+a.v+'　回収時の破損率 '+Math.round(a.risk*100)+'%。弓を持ち、装填キーで矢を切り替えます。'})
 }
+const pantry89={
+ milk89:['牛乳',8,18,1,0,'🥛'],egg89:['卵',0,0,0,0,'🥚'],truffle89:['トリュフ',0,0,0,0,'🍄'],
+ cheese89:['フレッシュチーズ',32,1,4,6,'🧀']
+}
+Object.assign(food50,pantry89)
+materials.push(...Object.keys(pantry89),'wool89','yarn89')
+fieldItems.push(...Object.keys(pantry89));cargo.push(...Object.keys(pantry89))
+function recipe89(id,label,bill,qty,category,desc,station){
+ for(const k of Object.keys(bill))if(!materials.includes(k))throw Error('missing ingredient '+k)
+ recipes.push({id,label,category,desc,seconds:2+Object.keys(bill).length,qty,cost:materials.map(k=>bill[k]||0),station})
+}
+recipe89('cheese89','フレッシュチーズ',{wood:1,milk89:2},1,'料理',nutrition50('cheese89'),'camp50')
+for(const [id,name,icon,f,w,h,s,bill] of [
+ ['omelet89','プレーンオムレツ','🍳',33,0,3,8,{egg89:2}],
+ ['custard89','はちみつプリン','🍮',43,12,9,12,{egg89:1,milk89:1,honey50:1}],
+ ['pancake89','パンケーキ','🥞',55,4,4,20,{wheat65:1,milk89:1,egg89:1}],
+ ['latte89','カフェオレ','☕',12,34,2,52,{beans50:1,milk89:1}],
+ ['chowder89','コーンポタージュ','🥣',45,25,6,8,{milk89:1,corn50:2}],
+ ['rice89','卵チャーハン','🍚',54,2,4,15,{rice65:1,egg89:1,onion65:1}],
+ ['gratin89','ポテトグラタン','🥘',66,9,12,18,{spud50:2,cheese89:1,milk89:1}],
+ ['stew89','肉と野菜のクリーム煮','🍲',75,30,14,18,{milk89:1,venison50:1,carrot65:1,onion65:1}],
+ ['toast89','トリュフのチーズトースト','🥪',64,3,14,32,{truffle89:1,cheese89:1,wheat65:1}],
+ ['risotto89','トリュフリゾット','🍛',82,18,18,35,{truffle89:1,cheese89:1,rice65:1,milk89:1}]
+]){
+ food50[id]=[name,f,w,h,s,icon];fieldItems.push(id);cargo.push(id)
+ recipe89(id,name,{wood:1,...bill},1,'料理',nutrition50(id),'camp50')
+}
+for(const [id,label,bill,qty,desc] of [
+ ['yarn89','毛糸',{wool89:1},2,'羊毛を紡いで作る。布や包帯、寝袋の材料。'],
+ ['cloth','毛糸から布を織る',{yarn89:2},2,'毛糸を織って布を2枚作る。'],
+ ['band','毛糸の包帯',{yarn89:1,herb:1},1,'毛糸と薬草を使って包帯を作る。'],
+ ['bed56','羊毛の寝袋',{wool89:1,yarn89:1},1,'設置すると復活地点になる。'],
+ ['net67','毛糸の捕獲網',{yarn89:3,wood:2},1,'野生動物や家畜を捕獲できる。']
+])recipe89(id,label,bill,qty,'生活',desc)
+
 const drawing73=new WeakMap()
 function nock73(w,p,k,uid){
  drawing73.delete(p)
@@ -5903,7 +5955,7 @@ if(!a)return tell(p,'対象に近づき、正面に合わせてください')
 let {o,type}=a
 if(type==='merchant')return
 if(act==='remove'){
-if(occupied67(o))return tell(p,'動物と餌と糞を取り出してください');if(o.seed63)return tell(p,'収穫してから畑を回収してください')
+if(occupied67(o))return tell(p,'動物・餌・生産物・糞を取り出してください');if(o.seed63)return tell(p,'収穫してから畑を回収してください')
 if(o.bonus)return
 if(type==='core')return pack45(w,p,o)
 if(type!=='part')return tell(p,'建築物を正面に合わせてください')
@@ -6386,7 +6438,7 @@ function trade47(w,p,i,q){
 
 
 
-return {retain88,crop88,district86,overRoad85,lane85,centre85,protect85,preserve84,cleanPins74,focus74,update74,bow73,bows73,arrow73,arrows73,getArrow73,roles73,plan72,preserve72,front71,preserve70,books69,goods68,manuals68,meds68,knows68,goods67,animals67,feed67,target67,near67,total67,gear66,report66,raining66,exposed66,crops65,farm63,seeds63,vessels63,plotText63,plotHit63,hand63,water63,junk58,yield58,names58,available57,sites56,ammo55,calib55,weapons55,auto55,shells55,food50,edible50,nutrition50,beasts50,wild50,nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
+return {product89,retain88,crop88,district86,overRoad85,lane85,centre85,protect85,preserve84,cleanPins74,focus74,update74,bow73,bows73,arrow73,arrows73,getArrow73,roles73,plan72,preserve72,front71,preserve70,books69,goods68,manuals68,meds68,knows68,goods67,animals67,feed67,target67,near67,total67,gear66,report66,raining66,exposed66,crops65,farm63,seeds63,vessels63,plotText63,plotHit63,hand63,water63,junk58,yield58,names58,available57,sites56,ammo55,calib55,weapons55,auto55,shells55,food50,edible50,nutrition50,beasts50,wild50,nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
 })()
 
 const $=id=>document.getElementById(id),T=THREE
@@ -8011,7 +8063,93 @@ function limb(parent,name,x,y,z,paint){
  let m=new T.Mesh(shape,skinMat);m.position.set(x,y,z);parent.add(m);return m
 }
 
+function livestockModel89(id,kind,x,y,z,angle,domestic){
+ const root=group(),rig=group(root),head=group(rig),legs=[]
+ const cow=kind===8,pig=kind===9,hen=kind===10,sheep=kind===11,key='stock89_'+kind
+ const coat=cow?0xeee8d9:pig?0xe49387:hen?0xb35d32:0xeee5cb,black=0x292124,horn=0xd7be92,pink=0xf6a6a1,red=0xbf3024,gold=0xe5a042
+ const hip=cow?.91:pig?.51:hen?.31:.65,len=cow?1.61:pig?1.13:hen?.44:1.04,width=cow?.81:pig?.64:hen?.33:.69
+ root.position.set(x,y,z);root.rotation.y=angle
+ kit72(rig,key,(B,E,R)=>{
+  if(hen){
+   E(0,.32,0,.34,.36,.46,coat)
+   E(0,.408,.147,.234,.394,.228,0xd48b4a,-.3)
+   for(const j of [-1,1]){
+    E(.143*j,.327,-.026,.093,.211,.34,0x834128,.36)
+    for(let i=0;i<4;i++)E(j*(.02+i*.017),.41-i*.018,-.216-i*.012,.074,.089,.286,i%2?0x293e39:0x303432,.87)
+   }
+   return
+  }
+  E(0,hip,0,width,cow?.79:pig?.64:.68,len*1.15,coat)
+  for(const j of [-1,1])E(0,hip+.025,j*len*.29,width*.98,cow?.8:.61,len*.61,coat)
+  if(cow){
+   E(0,.585,-.46,.4,.28,.41,pink)
+   R(0,1.1,-.88,0,.46,-.99,.031,coat,.019);E(0,.427,-.994,.08,.24,.076,black)
+   R(0,.99,.57,0,1.18,.94,.34,black,.202)
+   for(const j of [-1,1]){
+    E(.309*j,.99,.43,.25,.57,.59,black,-.18)
+    E(.344*j,.949,-.32,.17,.453,.55,black,.35)
+    E(.273*j,1.147,-.53,.22,.25,.43,black)
+    for(let k of [-1,1])E(j*.102,.464,-.47+k*.093,.045,.126,.045,0xd27c75)
+   }
+   E(0,1.238,.25,.62,.175,.74,black)
+  }else if(sheep){
+   for(let j=0;j<6;j++)for(let i=0;i<9;i++){
+    const a=i*Math.PI*2/9+(j%2)*.24
+    E(.26*Math.sin(a),hip+.25*Math.cos(a),-.46+j*.18,.305,.298,.331,[coat,0xe6dcc0,0xf4ebd7][(i+j)%3])
+   }
+   E(0,.69,-.623,.18,.25,.163,coat)
+  }else{
+   for(let i=0;i<13;i++)E(.047*Math.cos(i*.68),.615+.047*Math.sin(i*.68),-.624-i*.007,.037,.043,.043,pink)
+   E(0,.63,.44,.52,.454,.43,coat)
+  }
+ })
+ for(const j of [-1,1])for(const s of hen?[1]:[-1,1]){
+  const leg=group(rig);leg.position.set(j*width*.32,hip,hen?0:s*len*.32);legs.push({leg,phase:j*s})
+  kit72(leg,key+'leg'+s,(B,E,R)=>{
+   if(hen){
+    R(0,0,0,0,-.282,0,.022,gold,.014)
+    for(let i of [-1,0,1])R(0,-.282,0,i*.047,-.297,.078,.012,gold,.006)
+   }else{
+    const r=cow?.115:pig?.095:.072
+    E(0,-hip*.19,0,r*2.53,hip*.62,r*2.94,cow&&s<0?black:coat)
+    R(0,-hip*.28,0,0,-hip+.064,0,r,sheep?0x49382f:coat,r*.6)
+    for(let k of [-1,1])B(k*r*.38,-hip+.049,.023,r*.7,.092,r*1.85,black)
+   }
+  })
+ }
+ head.position.set(0,cow?1.166:hen?.552:sheep?.785:.567,hen?.173:len*.57)
+ kit72(head,key+'head',(B,E,R)=>{
+  if(hen){
+   E(0,0,0,.181,.175,.172,0xe4a561)
+   for(let i=0;i<4;i++)E(0,.088,-.053+.032*i,.048,.097,.052,red)
+   R(0,0,.06,0,-.02,.166,.045,gold,.003)
+   E(0,-.077,.064,.056,.075,.046,red)
+   for(const j of [-1,1])E(j*.075,.01,.037,.029,.03,.03,black)
+   return
+  }
+  const f=cow||sheep?black:coat,m=cow?.248:.194
+  E(0,0,.043,m*2,m*1.91,m*2.14,f)
+  E(0,-.066,m,m*1.48,m*1.31,m*1.78,cow?coat:f,.25)
+  if(sheep)for(let i=-2;i<=2;i++)E(i*.066,.142,.069,.143,.147,.177,coat)
+  E(0,-.11,m*1.78,m*1.41,m*.84,.119,sheep?0x473c34:pink)
+  for(const j of [-1,1]){
+   E(j*m*.29,-.097,m*1.78+.053,.036,.045,.018,black)
+   E(j*m*.97,m*.54,-.02,m*.8,m*.46,.092,f,0,0,j*(pig?.94:.31))
+   E(j*m*.99,m*.54,.01,m*.59,m*.246,.045,pig?0xb36561:pink,0,0,j*(pig?.94:.31))
+   E(j*m*.66,.039,m*.908,.055,.056,.05,0x120e0b)
+   E(j*m*.65,.049,m*.99,.014,.014,.014,0xfbf7ec)
+   if(cow)R(j*.137,.157,0,j*.248,.318,.016,.06,horn,.01)
+  }
+  if(cow){E(0,.125,.218,.136,.25,.099,coat);B(.306,.073,.048,.072,.109,.022,gold)}
+ })
+ const shade=new T.Mesh(shadowGeo,shadowMat);shade.rotation.x=-Math.PI/2;shade.scale.set(width*1.62,len*1.36,1);shade.position.y=.012;root.add(shade)
+ const o={root,rig,head,legs,kind,phase:id,pace:0,hurt:-10,claw:-10,beast:true}
+ if(!domestic)infected.set(id,o)
+ return o
+}
+
 function beastModel50(id,kind,x,y,z,angle,domestic=false){
+ if(kind>=8)return livestockModel89(id,kind,x,y,z,angle,domestic)
  const root=group(),rig=group(root),head=group(rig),legs=[],deer=kind===4,boar=kind===5,hare=kind===6,dog=kind===7
  const fur=deer?0x995535:boar?0x604334:hare?0x9b826c:0x524943,light=dog?0xb78968:boar?0x93664d:0xe3c7a0,dark=0x261c1c
  const size=hare?.48:deer?1.18:1,hip=deer?.74:hare?.43:.52,len=hare?.68:boar?1.06:1,height=boar?.62:deer?.45:hare?.55:.39,width=boar?.61:hare?.49:.43
@@ -8960,7 +9098,7 @@ if(o.id==='pen67'){
  g.herd67=[]
  for(let i=0;i<AV.total67(o);i++){
  let animal=beastModel50(i,AV.animals67[o.pet67],i%2?.66:-.66,.06,i<2?-.65:.58,i%2?-.42:.42,true)
- g.add(animal.root);animal.root.scale.setScalar(i<o.adult67?.68:.4);g.herd67.push(animal)
+ g.add(animal.root);animal.root.scale.setScalar(i<o.adult67?(o.pet67==="cow89"?.49:.68):(o.pet67==="cow89"?.31:.4));g.herd67.push(animal)
  }
  return g}
 if(o.id==='tank66'){
@@ -9892,7 +10030,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley88-'+c.toLowerCase()
+const inviteID=c=>'ashvalley89-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -10303,8 +10441,8 @@ function encodeFrame(s){
  v.setUint8(108,Math.ceil(mine.bleed));v.setUint8(109,Math.ceil(mine.infection))
 nearby.forEach((g,i)=>{
   let o=156+i*16
-  v.setUint8(o+15,(g.role73||0)|(g.pulse73>world.t?16:0)|(g.heal73>world.t?32:0)|(g.sleep82?64:0))
-  v.setUint32(o,g.i|(g.hide72?0x08000000:0)|((g.kind||0)<<28)|(g.raid?0x80000000:0))
+  v.setUint8(o+15,(g.role73||0)|(g.pulse73>world.t?16:0)|(g.heal73>world.t?32:0)|(g.sleep82?64:0)|(g.kind>=8?128:0))
+  v.setUint32(o,g.i|(g.hide72?0x08000000:0)|((g.kind&7)<<28)|(g.raid?0x80000000:0))
   v.setInt32(o+4,Math.round(g.x*100));v.setInt32(o+11,Math.round(g.z*100));v.setInt16(o+8,Math.round(g.angle*9000));v.setUint8(o+10,Math.round(((g.y||0)+14)*5))
  })
  return b
@@ -10328,7 +10466,7 @@ function readFrame(s,b){
  world.mobs.length=n
  for(let i=0;i<n;i++){
   let o=156+i*16,r=v.getUint32(o)
-  world.mobs[i]={sleep82:!!(v.getUint8(o+15)&64),role73:v.getUint8(o+15)&15,pulse73:(v.getUint8(o+15)&16)?world.t+.12:0,heal73:(v.getUint8(o+15)&32)?world.t+.12:0,y:v.getUint8(o+10)/5-14,kind:r>>>28&7,hide72:!!(r&0x08000000),i:r&0x07ffffff,x:v.getInt32(o+4)/100,z:v.getInt32(o+11)/100,angle:v.getInt16(o+8)/9000,raid:r>>>31}
+  world.mobs[i]={sleep82:!!(v.getUint8(o+15)&64),role73:v.getUint8(o+15)&15,pulse73:(v.getUint8(o+15)&16)?world.t+.12:0,heal73:(v.getUint8(o+15)&32)?world.t+.12:0,y:v.getUint8(o+10)/5-14,kind:(r>>>28&7)|(v.getUint8(o+15)&128?8:0),hide72:!!(r&0x08000000),i:r&0x07ffffff,x:v.getInt32(o+4)/100,z:v.getInt32(o+11)/100,angle:v.getInt16(o+8)/9000,raid:r>>>31}
  }
  AV.update74(world,true)
 }
@@ -11416,7 +11554,7 @@ function icon(k,tier){if(AV.bow73(k)||AV.arrow73(k))return icon73(k);if(k==='sla
  '<path fill="#b38349" d="M9 6h46v53H9z"/><path fill="#f0ddb0" d="M15 6h40v46H15z"/><path fill="#376080" d="M18 10h34v28H18z"/><path stroke="#926635" stroke-width="3" d="M20 43h30M20 48h20"/><text x="35" y="31" font-size="20" text-anchor="middle" fill="#fff">'+goods[k][0].slice(4,5)+'</text>'+mark69(k):
  med?'<path fill="none" stroke="#a4b0bb" stroke-width="5" d="M21 20V10h22v10"/><rect x="5" y="17" width="54" height="39" rx="7" fill="'+col+'"/><path fill="#2a3439" d="M5 28h54v15H5z"/><path fill="white" d="M27 22h10v9h9v10h-9v9H27v-9h-9V31h9z"/>':
  '<path fill="#45626b" d="M7 6h50v28H7zM9 38h9v21H9zM46 38h9v21h-9z"/><path fill="#efa34b" d="M3 32h58v9H3zM18 14h23v8H30v8h-7v-8h-5z"/><path stroke="#c9d4d6" stroke-width="4" d="M40 18h13M26 11h10"/>')+'</svg>'
- }if(AV.goods67[k])return '<svg viewBox="0 0 64 64" class="lootIcon"><text x="32" y="51" text-anchor="middle" font-size="46" font-family="Segoe UI Emoji,sans-serif">'+({net67:'🕸️',pen67:'🏡',hare67:'🐇',boar67:'🐗',deer67:'🦌'})[k]+'</text></svg>';
+ }if(AV.goods67[k])return '<svg viewBox="0 0 64 64" class="lootIcon"><text x="32" y="51" text-anchor="middle" font-size="46" font-family="Segoe UI Emoji,sans-serif">'+({net67:'🕸️',pen67:'🏡',hare67:'🐇',boar67:'🐗',deer67:'🦌',cow89:'🐄',pig89:'🐖',hen89:'🐔',sheep89:'🐑',wool89:'☁️',yarn89:'🧶'})[k]+'</text></svg>';
  if(AV.gear66[k])return '<svg viewBox="0 0 64 64" class="lootIcon" stroke="#192c31" stroke-width="2">'+({
  tank66:'<rect fill="#438d95" x="14" y="8" width="36" height="49" rx="5"/><path fill="#849992" d="M10 5H54V13H10ZM11 43H53V49H11Z"/><path stroke="#87ffff" stroke-width="5" d="M40 19V39"/><path fill="#ec9f56" d="M20 33H30V42H20Z"/>',
  spray66:'<path fill="#4e9799" d="M10 49H54V58H10ZM28 23H36V49H28Z"/><path fill="#e0a24b" d="M13 19H51V27H13Z"/><path stroke="#79daff" fill="none" stroke-width="3" d="M13 21Q4 10 3 30M51 21Q60 10 61 30M10 13L6 7M54 13L58 7"/>',
@@ -12350,12 +12488,14 @@ function penPanel67(){
  <strong style="color:#edc77f;font-size:17px">飼育小屋　${n} / 4</strong>　${n?goods[o.pet67][0].replace('捕獲した',''):'空室'}
  <div>成獣 ${a}　子ども ${n-a}　${n===4?'満員':a<2?'繁殖には同種の成獣2匹が必要':'繁殖 '+o.breed67+' / 3'}</div>
  ${(o.young67||[]).map(v=>'成長 '+v+' / 3').join('　')}
- <div>${Object.keys(AV.animals67).filter(k=>me[k]&&(!n||o.pet67===k)).map(k=>b('house',k,'入居 ×'+me[k],n<4)).join('')}${a?b('move',o.pet67,'成獣を取り出す'):''}</div>
- ${!n?'捕獲網でシカ・イノシシ・ウサギを捕まえよう':''}
+ <div>${Object.keys(AV.animals67).filter(k=>me[k]&&(!n||o.pet67===k)).map(k=>b('house',k,goods[k][0].replace('捕獲した','')+'を入居 ×'+me[k],n<4)).join('')}${a?b('move',o.pet67,'成獣を取り出す'):''}</div>
+ ${!n?'納屋の牛・豚・鶏・羊や野生動物を捕獲網で捕まえよう':''}
  <div style="border-top:1px solid #665d48;margin-top:10px;padding-top:8px;color:#badd94">餌箱　${o.feed67||0} / 24　<span id="remaining67">${time67()}</span></div>
  2分ごとに1匹1個。食事3回で繁殖・成長。<br>
  ${AV.feed67.filter(k=>me[k]>0).map(k=>b('feed',k,goods[k][0]+' ×'+me[k],o.feed67!==24)).join('')||'にんじん・トウモロコシなどを持ってこよう'}
  <div>${o.feed67?b('return',AV.feed67.find(k=>o.bin67[k]),'残りの餌を戻す'):''}</div>
+ <div style="border-top:1px solid #665d48;margin-top:9px;padding-top:7px;color:#f2cf8d">生産物　${Object.values(AV.product89).filter(k=>k===AV.product89[o.pet67]||o.goods89?.[k]).map(k=>b('yield89',k,goods[k][0]+'を回収　'+(o.goods89?.[k]||0)+' / 24',o.goods89?.[k]>0)).join('')||'牛・鶏・羊・豚が生産します'}</div>
+ ${AV.product89[o.pet67]?'<small>成獣1匹につき '+(o.pet67==='pig89'?3-(o.progress89?.truffle89||0):o.pet67==='sheep89'?2-(o.progress89?.wool89||0):1)+' 回の食事後に '+goods[AV.product89[o.pet67]][0]+' ×1</small>':''}
  <div style="border-top:1px solid #665d48;margin-top:10px;padding-top:8px">${b('collect','dung66','糞を回収　'+(o.dung67||0)+' / 40',o.dung67>0)}　糞と薬草で肥料を作成</div></section>`
 }
 
