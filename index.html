@@ -988,7 +988,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.05 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.06 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -5684,16 +5684,16 @@ const buckets105=['pail63','pure105a','pure105b','pure105c']
 for(let i=1;i<=3;i++){
  const k=buckets105[i]
  fieldItems.push(k);cargo.push(k);materials.push(k)
- farm63[k]=['バケツに入った浄水（'+i+'/3）','クラフト用の浄水が残り'+i+'回分。使い切ると空バケツに戻ります。']
+ farm63[k]=['バケツに入った浄水（'+i+'/3）','1回で水分 +48。飲用・クラフト共通で残り'+i+'回分。使い切ると空バケツに戻ります。']
 }
 farm63.mud63[1]='空き瓶なしで煮沸するとバケツに入った浄水3回分。畑の水やりにも使えます。'
-farm63.pail63[1]='川や雨水タンクで採水。煮沸するとクラフト用の浄水3回分。'
+farm63.pail63[1]='川や雨水タンクで採水。煮沸すると飲用・クラフト用の浄水3回分。'
 function bucketStock105(p,stock){
  return buckets105.reduce((total,k,i)=>total+i*((p[k]||0)+(stock[k]||0)),0)
 }
 for(const r of recipes)if(r.empty63){
  r.id='jarWater104';if(r.empty63==='jar63')r.desc='瓶に入った浄水 ×1。飲用・クラフト後に空き瓶が戻ります。'
- else{r.id=buckets105[3];r.qty=1;r.desc='バケツに入った浄水 ×1（3回分）。空き瓶不要。使い切ると空バケツが戻ります。'}
+ else{r.id=buckets105[3];r.qty=1;r.desc='バケツに入った浄水 ×1（3回分）。直接飲むと水分 +48。調理と合わせて3回使うと空バケツに戻ります。'}
 }
 function returns103(j,r){
  let count=r.cost[waterIndex103]||0,start=(j.total-j.left)*count
@@ -6861,6 +6861,15 @@ if(act==='crouch'||act==='prone'){
 }
 if(act==='skill'&&['power','fitness','engineer'].includes(i)&&p.points>0&&p[i]<5){p.points--;p[i]++;return}
 if(act==='band'&&p.band>0&&(p.bleed||p.hp<100)){p.band--;p.bleed=0;p.hp=Math.min(100,p.hp+8);return tell(p,'包帯を使用')}
+const volume106=buckets105.indexOf(act)
+if(volume106>0){
+ if(!(p[act]>0))return
+ if(p.water>=100)return tell(p,'水分は満タンです')
+ p[act]--;p[buckets105[volume106-1]]++
+ p.water=Math.min(100,p.water+48)
+ reconcile(p,'bag')
+ return tell(p,volume106===1?'水分を補給　空バケツを回収':'水分を補給　バケツの残り '+(volume106-1)+'/3')
+}
 if(act==='jarWater104'&&p.jarWater104>0){
  if(p.water>=100)return tell(p,'水分は満タンです')
  p.jarWater104--;p.jar63++;p.water=Math.min(100,p.water+48);reconcile(p,'bag')
@@ -11042,7 +11051,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley105-'+c.toLowerCase()
+const inviteID=c=>'ashvalley106-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -12694,7 +12703,7 @@ for(let [k,d] of Object.entries(AV.junk58))goods[k]=[d.name,'分解　'+AV.names
 goods.drink[1]='水分 +48。飲用・クラフト後は空のボトルに戻ります。'
 for(const r of AV.recipes)if(AV.lights100[r.id])goods[r.id]=[r.label,r.desc]
 goods.camp50=['キャンプファイヤー','設置して料理を予約。燃料欄に木材・石炭・ガソリンを投入。']
-const usable={jarWater104:'jarWater104',water102:'water102',...Object.fromEntries([...Object.keys(AV.meds68),...Object.keys(AV.manuals68)].map(k=>[k,'use68'])),...Object.fromEntries(Object.keys(AV.food50).filter(AV.edible50).map(k=>[k,k])),tin:'eat',drink:'drink',med:'med',band:'band',cure:'cure',meal:'meal',kit:'kit'}
+const usable={...Object.fromEntries(AV.buckets105.slice(1).map(k=>[k,k])),jarWater104:'jarWater104',water102:'water102',...Object.fromEntries([...Object.keys(AV.meds68),...Object.keys(AV.manuals68)].map(k=>[k,'use68'])),...Object.fromEntries(Object.keys(AV.food50).filter(AV.edible50).map(k=>[k,k])),tin:'eat',drink:'drink',med:'med',band:'band',cure:'cure',meal:'meal',kit:'kit'}
 const stockBelt=['axe','pick','shovel','club','gun','timber','band','drink']
 const previousBelt=['gun','club','tin','drink','band','med','wall','trap']
 let slot=0,packTab='bag',focusItem='axe',recipe=AV.recipes.findIndex(r=>r.tool==='axe'&&r.tier===1),filter='全て',drawn='',uiAt=0
@@ -13120,7 +13129,7 @@ const externalZone=()=>['box','trunk'].includes(packTab)?packTab:''
 const emptyBox=()=>Array(18).fill(null)
 const zoneCells=z=>z==='trunk'?currentTrunk()?.cells||[]:z==='box'?world.chests?.[boxIndex]||emptyBox():me.cells
 const canReach=()=>packTab==='trunk'?AV.canLoad(world,me,currentTrunk())&&(!lan||currentTrunk()?.fetched):packTab!=='box'||!!world.chests?.[boxIndex]
-const itemKind=k=>AV.menu90[k]?.slot==='drink'||k==='drink'||k==='jarWater104'||k==='water102'?'飲み物':AV.bow73(k)?'弓':AV.arrow73(k)?'矢':AV.manuals68[k]?'レシピ':AV.meds68[k]?'医療':k==='smith68'?'設備':AV.goods67[k]?'飼育':AV.gear66[k]?(k==='tank66'||k==='spray66'?'設備':'農業'):AV.farm63[k]?'農業・採水':AV.junk58[k]?'雑貨':k==='mill58'?'設備':k==='bed56'?'建築':AV.ammo55[k]?'弾薬':k==='cash47'?'通貨':k==='camp50'?'設備':AV.food50[k]?'食料・飲料':k==='hub'?'設備':AV.mineral43[k]?AV.mineral43[k].bar?'精錬素材':'鉱物':AV.fitItems[k]?'銃パーツ':AV.newArms.includes(k)?'装備':AV.armorKeys.includes(k)?'防具':AV.throwable(k)?'投擲':AV.fieldItems.includes(k)?'防衛':k==='leather'?'素材':['engine','parts','tire','gas'].includes(k)?'素材':AV.transports.includes(k)?'乗り物':AV.machines.includes(k)?'設備':['axe','shovel','pick'].includes(k)?'道具':['gun','club','stock','vest'].includes(k)?'装備':['tin','drink','meal','cure','band','med'].includes(k)?'生活':['wood','metal','herb','cloth','stone','steel','ore','tire','parts','engine','leather'].includes(k)?'素材':'建築'
+const itemKind=k=>AV.menu90[k]?.slot==='drink'||AV.buckets105.indexOf(k)>0||k==='drink'||k==='jarWater104'||k==='water102'?'飲み物':AV.bow73(k)?'弓':AV.arrow73(k)?'矢':AV.manuals68[k]?'レシピ':AV.meds68[k]?'医療':k==='smith68'?'設備':AV.goods67[k]?'飼育':AV.gear66[k]?(k==='tank66'||k==='spray66'?'設備':'農業'):AV.farm63[k]?'農業・採水':AV.junk58[k]?'雑貨':k==='mill58'?'設備':k==='bed56'?'建築':AV.ammo55[k]?'弾薬':k==='cash47'?'通貨':k==='camp50'?'設備':AV.food50[k]?'食料・飲料':k==='hub'?'設備':AV.mineral43[k]?AV.mineral43[k].bar?'精錬素材':'鉱物':AV.fitItems[k]?'銃パーツ':AV.newArms.includes(k)?'装備':AV.armorKeys.includes(k)?'防具':AV.throwable(k)?'投擲':AV.fieldItems.includes(k)?'防衛':k==='leather'?'素材':['engine','parts','tire','gas'].includes(k)?'素材':AV.transports.includes(k)?'乗り物':AV.machines.includes(k)?'設備':['axe','shovel','pick'].includes(k)?'道具':['gun','club','stock','vest'].includes(k)?'装備':['tin','drink','meal','cure','band','med'].includes(k)?'生活':['wood','metal','herb','cloth','stone','steel','ore','tire','parts','engine','leather'].includes(k)?'素材':'建築'
 const itemShade=k=>['med','band','cure'].includes(k)?'salmon':itemKind(k)==='生活'?'aqua':itemKind(k)==='素材'?'wheat':itemKind(k)==='装備'?'ice':'sand'
 const itemGlyph=(k,t)=>icon(k==='bat'?'club':k,t)
 const capacity=a=>a.filter(Boolean).length+' / '+a.length
@@ -13166,7 +13175,7 @@ if(AV.menu90[k]){
 }
 let data=AV.throwable(k)?[['範囲',AV.projectiles[k][3]+' m'],['作動','着弾時']]:r?.max?[['耐久値',r.max],['高さ',r.h+' m']]:AV.builds.includes(k)&&k!=='door'?[['強度',AV.strength[AV.solids[AV.builds.indexOf(k)]]],['横支え',AV.span44(AV.solids[AV.builds.indexOf(k)])+' マス']]:[]
 return '<article class="itemInfo compact">'+itemHeading(k,itemKind(k),'所持 '+count(k))+'<p>'+desc+'</p>'+(data.length?attributes(data):'')+
- '<div class="specButtons">'+(isUse?'<button id="useItem" class="primary">'+(AV.manuals68[k]?me.gear.read68?.includes(k)?'習得済み':'読んで習得':AV.menu90[k]?.slot==='drink'||k==='drink'||k==='jarWater104'||k==='water102'?'飲む':usable[k]?'使う':'手に持つ')+'</button>':'')+
+ '<div class="specButtons">'+(isUse?'<button id="useItem" class="primary">'+(AV.manuals68[k]?me.gear.read68?.includes(k)?'習得済み':'読んで習得':AV.menu90[k]?.slot==='drink'||AV.buckets105.indexOf(k)>0||k==='drink'||k==='jarWater104'||k==='water102'?'飲む':usable[k]?'使う':'手に持つ')+'</button>':'')+
  (r?'<button id="findRecipe">レシピ</button>':'')+(n>=2?'<button id="halve">半分に分ける</button>':'')+'</div>'+(usable[k]&&k!=='kit'?'<div id="condition"></div>':'')+'</article>'
 }
 function vehicleRead(v){
