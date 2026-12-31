@@ -988,7 +988,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.04 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.05 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -4450,6 +4450,20 @@ function reserve41(p,j,r,n,boxes){
    j.water103=[]
    let need=cost*n
    for(const o of [null,...boxes]){
+    // Reserve each bucket once. Record remaining volume before a serving, last reserved serving and source.
+    for(let volume=1;volume<=3&&need;volume++){
+     const key=buckets105[volume]
+     while(need){
+      if(o){
+       const slot=o.cells.findIndex(c=>c?.[0]===key&&c[1]>0)
+       if(slot<0)break
+       if(!--o.cells[slot][1])o.cells[slot]=null
+      }else{if(!(p[key]>0))break;p[key]--}
+      const used=Math.min(need,volume)
+      for(let d=0;d<used;d++)j.water103.push([volume-d,+(d===used-1),o?.i||0])
+      need-=used
+     }
+    }
     for(const k of ['water102','jarWater104','drink']){
      let before=need
      if(!o){let a=Math.min(need,p[k]||0);p[k]-=a;need-=a}
@@ -4493,10 +4507,18 @@ function refund41(w,p,j){
  const rest=r.cost.map(v=>v*left)
  if(j.water103){
   const tail=j.water103.slice(-rest[waterIndex103]),cups=tail.filter(x=>x===1).length
-  rest[jarIndex104]=tail.filter(x=>x===2).length;rest[waterIndex103]-=rest[jarIndex104]
-  rest[waterIndex103]-=cups;rest[cupIndex103]=cups
+  rest[jarIndex104]=tail.filter(x=>x===2).length;
+  rest[waterIndex103]=tail.filter(x=>x===0).length;rest[cupIndex103]=cups
+  let first=true
+  for(const x of tail)if(Array.isArray(x)){
+   if(first){
+    const k=buckets105[x[0]],o=x[2]&&w.parts.find(a=>a.i===x[2]&&a.hp>0&&(a.id==='chest'||machine40(a)))
+    if(!o?.cells||!addStack(o.cells,[k,1])){if(p)p[k]++}
+   }
+   first=!!x[1]
+  }
  }
- if(r.empty63==='pail63'&&!j.jars103)rest[materials.indexOf('jar63')]=0
+ if(r.empty63==='pail63'&&j.jars103)rest[materials.indexOf('jar63')]=3*left
  for(let i=(j.sources41?.length||0)-1;i>=0;i--){
   const [t,id,amount]=j.sources41[i],qty=Math.min(rest[t],amount)
   if(!qty)continue
@@ -4523,7 +4545,7 @@ function limit40(p,r,o,stock={}){if(!knows68(p,r))return 0;
  if(r.retired98||r.input58||r.gear58||r.station&&o?.id!==r.station||(o?.jobs||p.jobs).length>=5)return 0
  let max=99
  if(r.tool&&!o)max=40-heldCount40(p,r.tool)-pending40(p,r.tool)
- return Math.max(0,Math.min(max,...r.cost.map((v,i)=>v?Math.floor((p[materials[i]]+(stock[materials[i]]||0)+(i===waterIndex103?p.water102+(stock.water102||0)+p.jarWater104+(stock.jarWater104||0):0))/v):99)))
+ return Math.max(0,Math.min(max,...r.cost.map((v,i)=>v?Math.floor((p[materials[i]]+(stock[materials[i]]||0)+(i===waterIndex103?p.water102+(stock.water102||0)+p.jarWater104+(stock.jarWater104||0)+bucketStock105(p,stock):0))/v):99)))
 }
 function setup40(o,restore=false){
  if(!machine40(o))return
@@ -4597,7 +4619,7 @@ function enqueue40(w,p,i,q={}){
  const resources=supply41(w,o||p)
  if(n>limit40(p,r,o,resources.stock))return tell(p,'製作枠・必要素材・個数を確認してください')
  let sec=r.seconds*(1-.1*p.engineer),j={i,total:n,left:n,sec,end:0,token:++w.seq,owner:p.id}
- if(r.empty63==='pail63')j.jars103=true;reserve41(p,j,r,n,resources.boxes)
+ reserve41(p,j,r,n,resources.boxes)
  if(o){o.jobs.push(j);start40(w,o)}
  else{
   j.end=Math.max(w.t,p.jobs.at(-1)?.end||0)+sec*n
@@ -4692,7 +4714,7 @@ return list.slice(0,5).filter(a=>a&&Number.isInteger(a.i)&&recipes[a.i]&&Number.
  let total=Number.isInteger(j.total)?clamp(j.total,1,99):1,left=Number.isInteger(j.left)?clamp(j.left,1,total):1
  let sec=Number.isFinite(j.sec)&&j.sec>0?j.sec:recipes[i].seconds
  let sources41=Array.isArray(j.sources41)?j.sources41.filter(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isSafeInteger)&&(recipes[i].cost[a[0]]>0||(a[0]===cupIndex103||a[0]===jarIndex104)&&recipes[i].cost[waterIndex103]>0)&&a[2]>0):undefined
- return {i,end,token,owner,total,left,sec,sources41,jars103:!!j.jars103,water103:Array.isArray(j.water103)&&j.water103.length===total*recipes[i].cost[waterIndex103]?j.water103.map(x=>x===2?2:+(x===1)):undefined,from42:j.from42,...(Number.isSafeInteger(device)?{device}:{}),...(Array.isArray(bases)?{bases}:{}),...(Number.isFinite(rest)?{rest}:{})}
+ return {i,end,token,owner,total,left,sec,sources41,jars103:!!j.jars103,water103:Array.isArray(j.water103)&&j.water103.length===total*recipes[i].cost[waterIndex103]?j.water103.map(x=>Array.isArray(x)&&x.length===3&&x.every(Number.isSafeInteger)&&x[0]>=1&&x[0]<=3?x:x===2?2:+(x===1)):undefined,from42:j.from42,...(Number.isSafeInteger(device)?{device}:{}),...(Array.isArray(bases)?{bases}:{}),...(Number.isFinite(rest)?{rest}:{})}
 })
 }
 const legacy=['helmet','gloves','boots']
@@ -4914,7 +4936,7 @@ function install63(){
  materials.push(...Object.keys(crops65))
  for(let [k,[food,name]] of Object.entries(seeds63))add(k,{[food]:1},{label:name+'の種取り',qty:2})
 }
-const hand63=k=>k==='jarWater104'||k==='water102'?false:k==='fert66'||Object.hasOwn(farm63,k)&&k!=='plot63'
+const hand63=k=>k?.startsWith?.('pure105')||k==='jarWater104'||k==='water102'?false:k==='fert66'||Object.hasOwn(farm63,k)&&k!=='plot63'
 function water63(w,p){
  let x=Math.floor(p.x),z=Math.floor(p.z)
  if(wet(p)&&!voxel(w,x,-1,z)&&p.pitch<-.2)return true
@@ -5658,14 +5680,28 @@ for(const k of ['jarWater104','bottle104','dirtyBottle104']){fieldItems.push(k);
 materials.push('water102','jar63','jarWater104','dirtyBottle104')
 const jarIndex104=materials.indexOf('jarWater104')
 const waterIndex103=materials.indexOf('drink'),cupIndex103=materials.indexOf('water102')
+const buckets105=['pail63','pure105a','pure105b','pure105c']
+for(let i=1;i<=3;i++){
+ const k=buckets105[i]
+ fieldItems.push(k);cargo.push(k);materials.push(k)
+ farm63[k]=['バケツに入った浄水（'+i+'/3）','クラフト用の浄水が残り'+i+'回分。使い切ると空バケツに戻ります。']
+}
+farm63.mud63[1]='空き瓶なしで煮沸するとバケツに入った浄水3回分。畑の水やりにも使えます。'
+farm63.pail63[1]='川や雨水タンクで採水。煮沸するとクラフト用の浄水3回分。'
+function bucketStock105(p,stock){
+ return buckets105.reduce((total,k,i)=>total+i*((p[k]||0)+(stock[k]||0)),0)
+}
 for(const r of recipes)if(r.empty63){
  r.id='jarWater104';if(r.empty63==='jar63')r.desc='瓶に入った浄水 ×1。飲用・クラフト後に空き瓶が戻ります。'
- else{r.cost=materials.map((k,i)=>k==='jar63'?3:r.cost[i]||0);r.desc='空き瓶3個に浄水を詰め、空バケツを返します。'}
+ else{r.id=buckets105[3];r.qty=1;r.desc='バケツに入った浄水 ×1（3回分）。空き瓶不要。使い切ると空バケツが戻ります。'}
 }
 function returns103(j,r){
  let count=r.cost[waterIndex103]||0,start=(j.total-j.left)*count
  let group=j.water103?.slice(start,start+count)||[],cups=group.filter(x=>x===1).length,jars=group.filter(x=>x===2).length
- return [['cup101x5',cups],['jar63',jars],['bottle104',count-cups-jars],['pail63',+(r.empty63==='pail63')]].filter(c=>c[1])
+ const doses=group.filter(Array.isArray)
+ const items=[['cup101x5',cups],['jar63',jars+(r.empty63==='pail63'&&j.jars103?3:0)],['bottle104',count-cups-jars-doses.length]]
+ for(let i=0;i<3;i++)items.push([buckets105[i],doses.filter(x=>x[1]&&x[0]===i+1).length])
+ return items.filter(c=>c[1])
 }
 fieldItems.push('water102');cargo.push('water102')
 const cupRecipe102=recipes.length+4
@@ -7126,7 +7162,7 @@ for(const r of recipes){
  if(r.id==='meal'&&!r.station){r.station='camp50';r.category='料理'}
  if(r.station==='camp50')r.cost[materials.indexOf('wood')]=0
 }
-return {cupKey102,cups101,empty101,filled101,lights100,lit100,drinks98,patches97,available97,gather97,woodland97,ailments92,treatments92,restore92,perks90,menu90,active90,restore90,product89,retain88,crop88,district86,overRoad85,lane85,centre85,protect85,preserve84,cleanPins74,focus74,update74,bow73,bows73,arrow73,arrows73,getArrow73,roles73,plan72,preserve72,front71,preserve70,books69,goods68,manuals68,meds68,knows68,goods67,animals67,feed67,target67,near67,total67,gear66,report66,raining66,exposed66,crops65,farm63,seeds63,vessels63,plotText63,plotHit63,hand63,water63,junk58,yield58,names58,available57,sites56,ammo55,calib55,weapons55,auto55,shells55,food50,edible50,nutrition50,beasts50,wild50,nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
+return {buckets105,bucketStock105,cupKey102,cups101,empty101,filled101,lights100,lit100,drinks98,patches97,available97,gather97,woodland97,ailments92,treatments92,restore92,perks90,menu90,active90,restore90,product89,retain88,crop88,district86,overRoad85,lane85,centre85,protect85,preserve84,cleanPins74,focus74,update74,bow73,bows73,arrow73,arrows73,getArrow73,roles73,plan72,preserve72,front71,preserve70,books69,goods68,manuals68,meds68,knows68,goods67,animals67,feed67,target67,near67,total67,gear66,report66,raining66,exposed66,crops65,farm63,seeds63,vessels63,plotText63,plotHit63,hand63,water63,junk58,yield58,names58,available57,sites56,ammo55,calib55,weapons55,auto55,shells55,food50,edible50,nutrition50,beasts50,wild50,nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
 })()
 
 const $=id=>document.getElementById(id),T=THREE
@@ -11006,7 +11042,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley104-'+c.toLowerCase()
+const inviteID=c=>'ashvalley105-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -12609,6 +12645,10 @@ if(AV.goods68[k]){
  return `<svg class="lootIcon" viewBox="0 0 64 64"><path d="M44 20Q70 15 53 39L43 42" fill="none" stroke="#ad7442" stroke-width="6"/><path d="M7 14L12 49Q28 57 44 49L49 14Z" fill="#b8763c" stroke="#4d291a" stroke-width="3"/><path d="M15 18L18 48M29 20V50M41 18L38 49" stroke="#75411f" stroke-width="3"/><ellipse cx="28" cy="14" rx="21" ry="9" fill="${k==='water102'?'#55d1ff':dirty?'#939142':'#55341f'}" stroke="#efbd77" stroke-width="4"/></svg>`
 }
 if(AV.farm63[k]){
+ if(AV.buckets105.indexOf(k)>0){
+ const n=AV.buckets105.indexOf(k)
+ return '<svg class="lootIcon" viewBox="0 0 64 64"><path d="M11 27Q31 -15 53 27" fill="none" stroke="#dee6e7" stroke-width="4"/><path d="M7 21H57L50 57H14Z" fill="#678493" stroke="#223849" stroke-width="3"/><path fill="#35bafa" d="M14 '+(54-n*10)+'H50L47 54H17Z"/><ellipse cx="32" cy="21" rx="25" ry="6" fill="'+(n===3?'#78deff':'#274051')+'" stroke="#d6eeff" stroke-width="3"/><text x="32" y="49" font-size="20" font-weight="bold" fill="white" stroke="#12334d" stroke-width="4" paint-order="stroke" text-anchor="middle">'+n+'/3</text></svg>'
+ }
  if(k==='bottle104'||k==='dirtyBottle104')return '<svg class="lootIcon" viewBox="0 0 64 64"><path fill="#b6ebfb" stroke="#194261" stroke-width="3" d="M24 9H40V16L47 24V55Q47 60 42 60H22Q17 60 17 55V24L24 16Z"/><path fill="'+(k==='dirtyBottle104'?'#947035':'#e1f6ff')+'" d="M20 28H44V56H20Z"/><path fill="#2679bb" d="M22 3H42V12H22ZM18 33H46V45H18Z"/><path stroke="#fff" stroke-width="3" d="M24 23V51"/></svg>'
  const seed=AV.seeds63[k],jar=k==='jarWater104'||k==='jar63'||k==='murk63',dirty=k==='murk63'||k==='dirtyBottle104'||k==='mud63'
  const shape=seed?'<path fill="#dcb984" d="M11 6H53V58H11Z"/><path fill="#6c9045" d="M11 6H53V16H11Z"/><ellipse cx="32" cy="36" rx="12" ry="14" fill="#'+seed[3].toString(16)+'"/>':k==='plot63'?'<path fill="#ae7642" d="M3 29L36 17L61 28V45L29 58L3 45Z"/><path fill="#604129" d="M6 30L36 19L57 29L29 42Z"/><path fill="#8bd352" d="M30 34Q5 12 28 17L31 23Q49 0 48 16Z"/>':jar?'<path fill="#b3dee4" d="M22 6H42V19L49 26V56H15V26L22 19Z"/><path fill="#855137" d="M20 4H44V12H20Z"/>':'<path fill="none" d="M9 25Q32 -13 55 25"/><path fill="#889ba4" d="M6 23H58L50 55H14Z"/>'
@@ -13217,7 +13257,7 @@ function resources41(r){
  if(!supplyCache41.has(origin))supplyCache41.set(origin,AV.supply41(world,origin,lan))
  return supplyCache41.get(origin)
 }
-function available41(r,k){return me[k]+(resources41(r).stock[k]||0)+(k==='drink'?available41(r,'water102')+available41(r,'jarWater104'):0)}
+function available41(r,k){return me[k]+(resources41(r).stock[k]||0)+(k==='drink'?available41(r,'water102')+available41(r,'jarWater104')+AV.bucketStock105(me,resources41(r).stock):0)}
 function maximum(r){return me.vehicle?0:AV.limit40(me,r,local40(r.station),resources41(r).stock)}
 
 let trail96=[],material96=''
@@ -13238,10 +13278,10 @@ function place96(){
  }
  if(!material96)return
  const k=material96,r=AV.recipes[recipe],need=r.cost[AV.materials.indexOf(k)]*batchSize,have=available41(r,k)
- const ways=AV.recipes.flatMap((t,i)=>(t.id===k||k==='drink'&&['water102','jarWater104'].includes(t.id))&&cupVisible101(t)&&!t.gear58&&!t.input58&&i!==recipe?[`<button data-way96="${i}"><strong>${t.label}　×${t.qty||1}</strong><span>${AV.stationTitle[t.station]||'手作り'}　${maximum(t)?'製作可能':recipeStatus(t)} ›</span></button>`]:[])
+ const ways=AV.recipes.flatMap((t,i)=>(t.id===k||k==='drink'&&['water102','jarWater104','pure105c'].includes(t.id))&&cupVisible101(t)&&!t.gear58&&!t.input58&&i!==recipe?[`<button data-way96="${i}"><strong>${t.label}　×${t.qty||1}</strong><span>${AV.stationTitle[t.station]||'手作り'}　${maximum(t)?'製作可能':recipeStatus(t)} ›</span></button>`]:[])
  const src={...sources96(),wood:'森の落ち枝を拾うか、斧で木を伐採します。',stone:'灰色の小石を拾うか、岩をつるはしで採掘します。',fruit50:'森の赤い実がついた茂みから収穫します。',herb:'草地に照準を合わせて採取します。木の伐採でも入手できます。',cloth:'草地で薬草を集めて布を編めます。',ore:'鉄鉱石を採掘するか、レンチで廃車を解体します。補給箱でも見つかります。',milk89:'飼育小屋で牛に餌を与えて回収します。',truffle89:'飼育小屋で豚に餌を3回与えて回収します。',egg89:'飼育小屋で鶏に餌を与えて回収します。',wool89:'飼育小屋で羊に餌を2回与えて回収します。',dung66:'動物の落とし物を拾うか、飼育小屋で餌を与えて集めます。',earth:'土や草地をショベルで掘ります。',coal:'石炭の鉱脈をつるはしで採掘します。'}[k]||(k.startsWith('attachment')?'探索で銃のパーツを探します。':'')
  pane.querySelectorAll(':scope > :not(#back96)').forEach(n=>n.remove())
- pane.insertAdjacentHTML('beforeend',`<div class="source96"><div class="recipeName"><div class="focusIcon">${icon(k)}</div><h2>${k==='drink'?'浄水（木のコップ・瓶・ボトル）':titleOf(k)}</h2></div><p>必要 ${need}　／　使用可能 ${have}　<b>${need>have?'あと '+(need-have):'揃っています'}</b></p>${src?'<h3>入手方法</h3><p>'+src+'</p>':''}${ways.length?'<h3>作り方を開く</h3>'+ways.join(''):'<p>クラフトできない素材です。</p>'}</div>`)
+ pane.insertAdjacentHTML('beforeend',`<div class="source96"><div class="recipeName"><div class="focusIcon">${icon(k)}</div><h2>${k==='drink'?'浄水（全容器共通）':titleOf(k)}</h2></div><p>必要 ${need}　／　使用可能 ${have}　<b>${need>have?'あと '+(need-have):'揃っています'}</b></p>${src?'<h3>入手方法</h3><p>'+src+'</p>':''}${ways.length?'<h3>作り方を開く</h3>'+ways.join(''):'<p>クラフトできない素材です。</p>'}</div>`)
 }
 function path96(i){
  if(i<0||!AV.recipes[i]||i===recipe)return
@@ -13266,7 +13306,7 @@ function queue96(){
 }
 
 
-function sources96(){return {...Object.fromEntries(AV.filled101.map(k=>[k,'木材2個で木のコップを作り、川の水面を狙って採水'])),dung66:'野生動物の落とし物・狩猟',...Object.fromEntries(Object.keys(AV.crops65).map(k=>[k,'草刈りで種 5% → 畑で栽培'])),dirtyBottle104:'空のボトルで川から採水',murk63:'空き瓶で川から採水',mud63:'バケツで川から採水',earth:'草地・土を掘る',glass:'ガラスを回収・製作',...Object.fromEntries(Object.keys(AV.junk58).map(k=>[k,'棚・箱・カバン'])),venison50:'野生動物を狩る',spud50:'森の草地をショベルで掘る・食器棚・カバン',corn50:'食器棚・カバン',honey50:'食器棚・カバン',fruit50:'食器棚・カバン',beans50:'食器棚・カバン',drink:'木のコップ・瓶・ボトルの浄水を共通で使用。完成時に容器を返却。',...Object.fromEntries(Object.entries(AV.mineral43).map(([k,v])=>[k,v.source])),leather:'廃車の解体・布と薬草',tire:'レンチでタイヤ解体',engine:'レンチで車体解体',parts:'レンチで廃車解体',ore:'鉄鉱石・廃車・補給箱',steel:'炉で鉄を精錬',stone:'岩・道路を採掘',wood:'木を採取',metal:'炉で精錬',herb:'木を採取',cloth:'廃車・補給箱',tin:'補給箱'}}
+function sources96(){return {...Object.fromEntries(AV.filled101.map(k=>[k,'木材2個で木のコップを作り、川の水面を狙って採水'])),dung66:'野生動物の落とし物・狩猟',...Object.fromEntries(Object.keys(AV.crops65).map(k=>[k,'草刈りで種 5% → 畑で栽培'])),dirtyBottle104:'空のボトルで川から採水',murk63:'空き瓶で川から採水',mud63:'バケツで川から採水',earth:'草地・土を掘る',glass:'ガラスを回収・製作',...Object.fromEntries(Object.keys(AV.junk58).map(k=>[k,'棚・箱・カバン'])),venison50:'野生動物を狩る',spud50:'森の草地をショベルで掘る・食器棚・カバン',corn50:'食器棚・カバン',honey50:'食器棚・カバン',fruit50:'食器棚・カバン',beans50:'食器棚・カバン',drink:'バケツ1杯で3回分。木のコップ・瓶・ボトルは各1回分。残りの浄水や空容器は完成品欄に戻ります。',...Object.fromEntries(Object.entries(AV.mineral43).map(([k,v])=>[k,v.source])),leather:'廃車の解体・布と薬草',tire:'レンチでタイヤ解体',engine:'レンチで車体解体',parts:'レンチで廃車解体',ore:'鉄鉱石・廃車・補給箱',steel:'炉で鉄を精錬',stone:'岩・道路を採掘',wood:'木を採取',metal:'炉で精錬',herb:'木を採取',cloth:'廃車・補給箱',tin:'補給箱'}}
 function recipeHTML(){
  supplyCache41=new Map()
  try{return recipes41()}finally{supplyCache41=null}
@@ -13291,8 +13331,8 @@ if(!cost)return ''
 let k=AV.materials[i],need=cost*batchSize,have=available41(r,k)
 let out=resources41(r).outputs?.[k]||0,stored=have-me[k]-out
 let detail=have>me[k]?['手持ち '+me[k],stored?'箱 '+stored:'',out?'完成品 '+out:''].filter(Boolean).join(' ＋ '):sources[k]||'所持品・チェスト'
-if(k==='drink')detail='木のコップ '+available41(r,'water102')+' ／ 瓶 '+available41(r,'jarWater104')+' ／ ボトル '+(have-available41(r,'water102')-available41(r,'jarWater104'))
-return '<button data-source96="'+k+'" class="ingredient"><span class="'+itemShade(k)+'">'+icon(k)+'</span><div>'+(k==='drink'?'浄水（木のコップ・瓶・ボトル）':titleOf(k))+(['camp50','forge'].includes(r.station)&&k==='wood'?'（燃料）':'')+'<small>'+detail+'</small></div><strong>'+have+' / '+need+'</strong><b class="'+(have>=need?'ok':'lack')+'">'+(have>=need?'✓':'あと '+(need-have))+'</b></button>'
+if(k==='drink')detail='バケツ '+AV.bucketStock105(me,resources41(r).stock)+'回分 ／ コップ '+available41(r,'water102')+' ／ 瓶 '+available41(r,'jarWater104')+' ／ ボトル '+(me.drink+(resources41(r).stock.drink||0))
+return '<button data-source96="'+k+'" class="ingredient"><span class="'+itemShade(k)+'">'+icon(k)+'</span><div>'+(k==='drink'?'浄水（全容器共通）':titleOf(k))+(['camp50','forge'].includes(r.station)&&k==='wood'?'（燃料）':'')+'<small>'+detail+'</small></div><strong>'+have+' / '+need+'</strong><b class="'+(have>=need?'ok':'lack')+'">'+(have>=need?'✓':'あと '+(need-have))+'</b></button>'
 }).join('')
 let why=recipeStatus(r)
 const boxes=resources41(r).boxes
