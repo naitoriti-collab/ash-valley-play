@@ -629,7 +629,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.85 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.86 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -1103,7 +1103,7 @@ function oldWeight(x,z,keep){
 }
 function relief(x,z,keep){
  if(Math.abs(Math.abs(x)-125)<=11&&Math.abs(z)>=6&&Math.abs(z)<=32)return x*z<0?-clamp(Math.abs(z)-7,0,4):0
- if(!old85(keep?.lots85,x,z))return wildHeight85(x,z)
+ if(!old85(keep?.lots85,x,z))return wildHeight85(x,z,keep?.lots85)
  let f=oldWeight(x,z,keep),h=land(x,z)
  if(!f||town(x,z))return h
  let edge=Math.max(Math.abs(x+.5),Math.abs(z+.5))-104.5
@@ -1158,8 +1158,8 @@ const city85=[
  [[24,63],[32,83],[54,87],[61,70],[61,52],[71,32]],
  [[54,87],[82,82],[103,67]], [[71,-7],[73,12],[71,32]]
 ]
-function lines85(i,j){
- const key=i*65536+j
+function lines85(i,j,keep){
+ const legacy=saved86(keep,i,j),key=(legacy?"old:":"")+ (i*65536+j)
  if(roads85.has(key))return roads85.get(key)
  if(roads85.size>24)roads85.clear()
  const bins=new Map()
@@ -1190,7 +1190,7 @@ function lines85(i,j){
   else if(u===i&&v===j){
    path([[x-54,z],[x-29,z-2],[x,z],[x+31,z+1],[x+54,z]],3.7)
    path([[x,z-54],[x+1,z-29],[x,z],[x-2,z+28],[x,z+54]],3.5)
-   for(const sign of [-1,1]){
+   if(legacy||style86(u,v)>=3)for(const sign of [-1,1]){
     const h=hash(x,897+sign,z),end=hash(x+2,857,z+sign)%5<2?30:53
     const west=hash(x-2,857,z+sign)%5<2?30:53
     const street=[[x-west,z],[x-west-2,z+sign*18],[x-west+4,z+sign*29],[x-12,z+sign*(31+h%5)],[x,z+sign*31],[x+end-7,z+sign*(32+(h>>7)%4)],[x+end,z+sign*24],[x+end+1,z+sign*13],[x+end,z]]
@@ -1232,8 +1232,8 @@ for(let axis=0;axis<2;axis++){
  roads85.set(key,bins)
  return bins
 }
-function lane85(x,z){
- const bin=lines85(Math.round(x/270),Math.round(z/270)).get(chunkID(x>>4,z>>4))
+function lane85(x,z,keep){
+ const bin=lines85(Math.round(x/270),Math.round(z/270),keep).get(chunkID(x>>4,z>>4))
  let best=30,line=0,wide=0,horizontal=false,seg=null
  if(bin)for(const s of bin){
   const a=x-s.x,b=z-s.z,t=clamp((a*s.dx+b*s.dz)/(s.d*s.d),0,1)
@@ -1242,18 +1242,23 @@ function lane85(x,z){
  }
  return {seg,line,wide,horizontal,edge:best,block:best>0?0:best>-.75?18:wide>=3&&best+wide<.52&&line%7<3.6?5:4}
 }
-function rural85(x,z){
+function rural85(x,z,keep){
  const i=Math.round(x/270),j=Math.round(z/270)
  if(!i&&!j)return Math.max(0,Math.max(Math.abs(x),Math.abs(z))-105)
  const [a,b]=centre85(i,j)
+ if(!saved86(keep,i,j)){
+  let d=64
+  for(const o of district86(i,j).lots)d=Math.min(d,Math.max(Math.abs(x-o.x),Math.abs(z-o.z))-11)
+  return Math.max(0,d)
+ }
  return Math.max(0,Math.abs(x-a)-54,Math.abs(z-b)-39)
 }
-function wildHeight85(x,z){
+function wildHeight85(x,z,keep){
  if(town(x,z))return 0
- const bank=river(x,z),d=lane85(x,z).edge
+ const bank=river(x,z),d=lane85(x,z,keep).edge
  if(d<=1)return 0
  if(bank<0)return bank< -1.5?-2:-1
- const outside=rural85(x,z)
+ const outside=rural85(x,z,keep)
  if(!outside)return 0
  const biome=zone(x,z,true)
  const ridge=1-Math.abs(field(x,z,51,309)*2-1)
@@ -1262,7 +1267,60 @@ function wildHeight85(x,z){
  return Math.floor(Math.max(0,Math.min(22,d*.52,bank*.68,outside*.58,peak)))
 }
 function old85(set,x,z){return !!set?.has('old85:'+Math.round(x/90)+','+Math.round(z/90))}
+const regions86=new Map()
+function style86(i,j){
+ return ({"-1,-1":1,"0,-1":4,"1,-1":0,"-1,0":2,"1,0":3,"-1,1":0,"0,1":1,"1,1":5})[i+','+j]??[0,0,0,1,1,1,2,2,3,3,4,5][hash(i,860,j)%12]
+}
+function district86(i,j){
+ const id=i*65536+j
+ if(regions86.has(id))return regions86.get(id)
+ if(regions86.size>144)regions86.clear()
+ const lots=[],style=style86(i,j),seed=hash(i,861,j),[a,b]=centre85(i,j)
+ const data={lots,style}
+ if(!i&&!j)return data
+ const across=seed&1,s=seed&2?1:-1,t=seed&4?1:-1
+ const count=[0,2+seed%3,5+seed%3,8+seed%4,13+seed%4,20+seed%6][style]
+ const candidates=[]
+ function clear(x,z){return (Math.abs(x)>151||Math.abs(z)>49)&&river(x,z)>17}
+ if(style)for(let u=-118;u<116;u+=5)for(let v=-118;v<116;v+=5){
+  const h=hash(i*270+u,862,j*270+v),x=i*270+u+h%5,z=j*270+v+(h>>>8)%5
+  if(!clear(x,z))continue
+  const d=lane85(x,z).edge
+  if(d<10||d>22)continue
+  const X=s*(across?x-a:z-b),Z=t*(across?z-b:x-a)
+  const offset=36+seed%34
+  let score=[0,Math.hypot(X-offset,(Z-17)*1.4),Math.abs(X-21)*.31+Math.abs(Z-6),Math.min(Math.hypot(X-40,Z+12),Math.hypot(X+10,Z-36)),Math.min(Math.hypot(X+35,Z+27),Math.hypot(X-38,Z-30)),Math.hypot(X-12,Z+9)*.72][style]
+  candidates.push({x,z,score:score+Math.abs(d-13)*1.4+(h>>>16)%15})
+ }
+ const gap=[0,32,27,24,22,21][style]
+ outer:for(const {x,z} of candidates.sort((a,b)=>a.score-b.score)){
+  if(lots.some(o=>Math.max(Math.abs(x-o.x),Math.abs(z-o.z))<gap))continue
+  for(let dx of [-9,0,9])for(let dz of [-9,0,9])if(lane85(x+dx,z+dz).edge<1)continue outer
+  lots.push({x,z,type:lot71(x,z)})
+  if(lots.length>=count)break
+ }
+ if(style===0||seed%3!==0)for(let k=0;k<350;k++){
+  const h=hash(i,900+k,j),x=i*270+h%209-104,z=j*270+(h>>>12)%209-104
+  if(lot71(x,z)!==9||!clear(x,z)||lane85(x,z).edge<23||![1,2,8,9].includes(zone(x,z))||lots.some(o=>Math.hypot(o.x-x,o.z-z)<67))continue
+  lots.push({x,z,type:9,cabin86:true});break
+ }
+ regions86.set(id,data)
+ return data
+}
+function saved86(keep,i,j){return keep?.has?.('saved86:'+i+','+j)}
+function isCabin86(x,z){return district86(Math.round(x/270),Math.round(z/270)).lots.some(o=>o.cabin86&&o.x===x&&o.z===z)}
 function villages85(x,z,keep){
+ const out=[]
+ let legacy=false
+ for(let i=Math.ceil((x-227)/270);i<=Math.floor((x+227)/270);i++)for(let j=Math.ceil((z-227)/270);j<=Math.floor((z+227)/270);j++){
+  if(saved86(keep,i,j)){legacy=true;continue}
+  for(const o of district86(i,j).lots)if(Math.abs(o.x-x)<=108&&Math.abs(o.z-z)<=108&&!old85(keep,o.x,o.z))out.push({...o})
+ }
+ if(legacy)out.push(...legacy86(x,z,keep).filter(o=>saved86(keep,Math.round(o.x/270),Math.round(o.z/270))))
+ return out
+}
+
+function legacy86(x,z,keep){
  let out=[]
  for(let u=Math.round(x/270)-1;u<=Math.round(x/270)+1;u++)for(let v=Math.round(z/270)-1;v<=Math.round(z/270)+1;v++){
   if(!u&&!v)continue
@@ -1324,7 +1382,7 @@ const supplies=[
 const districts=['中心市街','針葉樹林','黄葉の丘','岩石荒野','草原','雪原','赤土の峡谷','砂丘','高山林','深緑の森']
 function overRoad85(x,z,keep){
  if(old85(keep,x,z)&&!town(x,z))return Math.min(roadDist(x),roadDist(z,479))<5
- return lane85(x,z).block
+ return lane85(x,z,keep).block
 }
 function zone(x,z,height=false){
  if(town(x,z)&&Math.max(Math.abs(x),Math.abs(z))<92+16*field(x,z,28,111))return 0
@@ -1416,6 +1474,13 @@ function nearbyPlaces(x,z,keep){
 }
 function protect85(w,arr){
  const kept=new Set(arr||[])
+ if(!kept.has('v86')){
+  kept.add('v86')
+  const stay=(x,z)=>{if(Number.isFinite(x+z))kept.add('saved86:'+Math.round(x/270)+','+Math.round(z/270))}
+  for(const o of [...w.parts||[],...w.rides||[],...Object.values(w.players||{}),...w.loot||[]])stay(o.x,o.z)
+  for(const i of Object.keys(w.blocks||{})){const [x,y,z]=xyz(+i);stay(x,z)}
+  for(const i of [...Object.keys(w.chests||{}),...Object.keys(w.used||{})])if(+i>=SPAN*SPAN){let n=+i%(SPAN*SPAN);stay(Math.floor(n/SPAN)-LIMIT,n%SPAN-LIMIT)}
+ }
  if(kept.has('v85'))return [...kept]
  kept.add('v85')
  function protect(x,z){
@@ -1595,7 +1660,7 @@ function generate(cx,cz,keep){
    for(let h=0;h<HEIGHT;h++,j+=L)raw[i+h]=base[j]
    continue
   }
-  const legacy=old85(keep.lots85,x,z),lane=legacy?null:lane85(x,z)
+  const legacy=old85(keep.lots85,x,z),lane=legacy?null:lane85(x,z,keep.lots85)
   const a=roadDist(x),b=roadDist(z,479),road=legacy?Math.min(a,b):lane.edge+5,top=relief(x,z,keep)
   let ore=top>0&&road>6&&field(x,z,6,931)>(zone(x,z)===3?.64:.785)
   for(let y=YMIN;y<top;y++){
@@ -1644,14 +1709,14 @@ function generate(cx,cz,keep){
  // Wrecks on level outer shoulders. Check the complete footprint before writing across chunks.
  for(let u=(x0>>4)-1;u<=(x0>>4)+1;u++)for(let v=(z0>>4)-1;v<=(z0>>4)+1;v++){
   const seed=hash(u,886,v),x=u*16+(seed%16),z=v*16+((seed>>>5)%16)
-  if(town(x,z)||old85(keep.lots85,x,z)||rural85(x,z)<4||river(x,z)<5)continue
-  const lane=lane85(x,z)
+  if(town(x,z)||old85(keep.lots85,x,z)||rural85(x,z,keep.lots85)<4||river(x,z)<5)continue
+  const lane=lane85(x,z,keep.lots85)
   if(lane.edge<1.2||lane.edge>3.6)continue
   const dx=lane.horizontal?1:0,dz=1-dx
   let cells=[]
   for(let i=-2;i<=2;i++)for(let j=0;j<=1;j++){
    const a=x+dx*i+dz*j,b=z+dz*i+dx*j
-   if(lane85(a,b).edge>.1&&relief(a,b,keep)===0)cells.push([a,b,i])
+   if(lane85(a,b,keep.lots85).edge>.1&&relief(a,b,keep)===0)cells.push([a,b,i])
   }
   if(cells.length===10)for(let [a,b,i] of cells){
    put(a,0,b,Math.abs(i)===1?19:12)
@@ -1663,7 +1728,7 @@ function generate(cx,cz,keep){
  for(let u=Math.floor((x0-3)/6);u<=Math.floor((x0+18)/6);u++)for(let v=Math.floor((z0-3)/6);v<=Math.floor((z0+18)/6);v++){
   let h=hash(u,114,v),x=u*6+1+h%4,z=v*6+1+(h>>>9)%4
   let a=roadDist(x),b=roadDist(z,479)
-  if(town(x,z)||(old85(keep.lots85,x,z)?Math.min(a,b)<9||Math.max(a,b)<24:lane85(x,z).edge<3.2||rural85(x,z)<2&&Math.abs(x-centre85(Math.round(x/270),Math.round(z/270))[0])<47))continue
+  if(town(x,z)||(old85(keep.lots85,x,z)?Math.min(a,b)<9||Math.max(a,b)<24:lane85(x,z,keep.lots85).edge<3.2||(saved86(keep.lots85,Math.round(x/270),Math.round(z/270))?rural85(x,z,keep.lots85)<2&&Math.abs(x-centre85(Math.round(x/270),Math.round(z/270))[0])<47:rural85(x,z,keep.lots85)<1)))continue
   let y=relief(x,z,keep),original=oldWeight(x,z,keep)===1
   if(!original&&(river(x,z)<2.8||y>=15))continue
   let area=zone(x,z)
@@ -1908,7 +1973,7 @@ function plan72(a,b){
  const t=lot71(a,b),f=front71(a,b),h=hash(a+103,721,b+77),layout=h%6,rot=layout===2||layout===5,flip=h&16?-1:1
  const industrial=t===1||t===4,home=t===8||t===9
  const W=Math.min(town(a,b)?9:8,(industrial||t===0?8:home?6:7)+((h>>6)&1)),D=Math.min(town(a,b)?8:7,6+((h>>>7)%3))
- const floors=t===8||t===1?2:t===9||t===0?3:2+((h>>10)&1),roof=4*floors
+ const cabin86=t===9&&isCabin86(a,b),floors=cabin86?1:t===8||t===1?2:t===9||t===0?3:2+((h>>10)&1),roof=4*floors
  const wall=[11,18,250,18,8,253,0,0,8,14][t],trim=[251,17,17,253,17,16,0,0,11,11][t],side=rot?W:D
  const entry=rot?0:layout===0?-2:layout===4?1:0,sign=rot?0:entry*flip
  const cells=new Uint16Array(21*21*26),loot=[],guards=[],extra80=[],decor=[],stairs=[],doors=[],rooms=[]
@@ -1940,7 +2005,7 @@ function plan72(a,b){
  }
  for(let l=0;l<floors;l++){
   const y=l*4,last=l===floors-1,pattern=(layout+l*2+t)%4
-  const prev=runs[l-1],next=last?null:runs[l],{x:stairX,r:run}=next||prev
+  const prev=runs[l-1],next=last?null:runs[l],{x:stairX,r:run}=next||prev||runs[0]
   const flight=(u,v)=>steps(u,v,next)
   const start=l?[prev.x,4*prev.r]:rot?[W-1,entry]:[entry,D-1],end=[stairX,-5*run]
   const zone=(u,v)=>inside(u,v,l)&&!flight(u,v)&&!steps(u,v,prev)
@@ -2119,7 +2184,12 @@ rooms.push({start:cell(...start),end:cell(...end),size:region.queue.length})
   for(let n=-3;n<=3;n++)put(rot?W+1:entry+n,rot?n:D+1,3,n%2?8:11)
  }
  guards.push(...extra80)
-const result={key,t,a,b,f,layout,variant:flip,rot,sign,side,W,D,roof,floors,loot,guards,doors,rooms,decor,stairs,
+if(cabin86){
+ for(let u=-W;u<=W;u++)for(let v=-D;v<=D;v++)
+  for(let y=4;y<=4+Math.floor((W-Math.abs(u))/2);y++)put(u,v,y,14)
+ for(let y=4;y<=8;y++)put(3,-3,y,11)
+}
+const result={key,t,a,b,f,layout,cabin86,variant:flip,rot,sign,side,W,D,roof,floors,loot,guards,doors,rooms,decor,stairs,
   has(x,z,l){return inside(...inner(x,z),l)},
   sample(x,z,y){let [u,v]=inner(x,z);return cells[idx(u,v,y)]}}
  if(lots72.size>=128)lots72.delete(lots72.keys().next().value)
@@ -2871,7 +2941,7 @@ if(chip(w,h.i,(g?.role73===8?2:1)/limit))edit(w,h.i,0)
 }
 
 function fresh(){
-let w={v:3,keep84:['v85'],settled34:true,settled33:true,pace:27,offset70:0,keep72:[],keep71:[],t:0,seq:0,core:0,raids:0,wave:0,next:45,assault:0,rides:[],parts:[],mobs:[],used:{},players:{}}
+let w={v:3,keep84:['v85','v86'],settled34:true,settled33:true,pace:27,offset70:0,keep72:[],keep71:[],t:0,seq:0,core:0,raids:0,wave:0,next:45,assault:0,rides:[],parts:[],mobs:[],used:{},players:{}}
 spawn(w,3,-33)
 for(let i=0;i<20;i++){let x=Math.random()*196-98,z=Math.random()*196-98;if(Math.hypot(x,z)>33)spawn(w,x,z)}
 return w
@@ -5104,7 +5174,7 @@ function migrate51(w,p){
  delete w.depot
  if(total)tell(p,'旧倉庫の物資をリュックへ移しました　× '+total)
 }
-function upgrade(w,p){if(!w.keep84?.includes("v85")){w.keep84=protect85(w,w.keep84||preserve84(w));terrainState.delete(w)}if(!w.keep84){w.keep84=preserve84(w);terrainState.delete(w)}if(!w.keep72){w.keep72=preserve72(w);terrainState.delete(w)}if(!w.keep71){w.keep71=preserve70(w);terrainState.delete(w)}
+function upgrade(w,p){if(!w.keep84?.includes("v86")){w.keep84=protect85(w,w.keep84||preserve84(w));terrainState.delete(w)}if(!w.keep84){w.keep84=preserve84(w);terrainState.delete(w)}if(!w.keep72){w.keep72=preserve72(w);terrainState.delete(w)}if(!w.keep71){w.keep71=preserve70(w);terrainState.delete(w)}
  if(!Number.isFinite(w.offset70)){
   w.offset70=w.t;w.keep70=preserve70(w)
   for(let o of w.parts)if(o.lock46>w.t)o.lock46=2*o.lock46-w.t
@@ -5209,15 +5279,23 @@ function join(w,id,name){
 let p=w.players[id]
 if(!p){
 p=w.players[id]={id,name,yaw:0,pitch:0,hp:100,food:94,st:100,gear:{},wood:3,stone:3,metal:0,mag:0,stock:0,steel:0,tin:1,drink:1,cloth:0,band:1,herb:0,earth:0,timber:0,med:0,wall:0,low:0,trap:0,gate:0,kills:0,cd:0,reload:0,shot:0,hit:0,hurt:0,notice:0,down:0}
-safeSpawn(w,p)
+safeSpawn(w,p,true)
 }
 upgrade(w,p);p.name=name;p.online=true
 if(block(w,p.x,p.z,.34,p.y,p.prone?.77:p.crouch?1.24:1.86))safeSpawn(w,p)
 return p
 }
-function safeSpawn(w,p){
+function safeSpawn(w,p,initial86=false){
 p.y=p.vy=0;p.prone=p.crouch=false;p.low=p.lean=p.leanPhase=0
 if(bed56(w,p)||respawn45(w,p))return
+if(initial86){
+ for(let j=0;j<16;j++)for(let k=0;k<=50;k++){
+  const z=132+(j%2?1:-1)*Math.ceil(j/2),x=-28+(k%2?1:-1)*Math.ceil(k/2),d=lane85(x,z).edge
+  const spot={x:x+.5,z:z+.5}
+  if(d<.3||d>3||river(x,z)<4||!voxel(w,x,-1,z)||block(w,spot.x,spot.z)||w.mobs.some(o=>dist(o,spot)<12)||Object.values(w.players).some(o=>o!==p&&o.online&&dist(o,spot)<1.4))continue
+  Object.assign(p,spot,{grace:w.t+25});return
+ }
+}
 let best=-Infinity,spot=null
 for(let i=0;i<192;i++){
  let angle=i*2.39996,r=5+i*.093
@@ -6076,7 +6154,7 @@ function trade47(w,p,i,q){
 
 
 
-return {overRoad85,lane85,centre85,protect85,preserve84,cleanPins74,focus74,update74,bow73,bows73,arrow73,arrows73,getArrow73,roles73,plan72,preserve72,front71,preserve70,books69,goods68,manuals68,meds68,knows68,goods67,animals67,feed67,target67,near67,total67,gear66,report66,raining66,exposed66,crops65,farm63,seeds63,vessels63,plotText63,plotHit63,hand63,water63,junk58,yield58,names58,available57,sites56,ammo55,calib55,weapons55,auto55,shells55,food50,edible50,nutrition50,beasts50,wild50,nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
+return {district86,overRoad85,lane85,centre85,protect85,preserve84,cleanPins74,focus74,update74,bow73,bows73,arrow73,arrows73,getArrow73,roles73,plan72,preserve72,front71,preserve70,books69,goods68,manuals68,meds68,knows68,goods67,animals67,feed67,target67,near67,total67,gear66,report66,raining66,exposed66,crops65,farm63,seeds63,vessels63,plotText63,plotHit63,hand63,water63,junk58,yield58,names58,available57,sites56,ammo55,calib55,weapons55,auto55,shells55,food50,edible50,nutrition50,beasts50,wild50,nearby49,site49,visible49,reach49,rare49,trader47,offers47,price47,quote47,left47,day47,health46,cost46,init46,hub45,bonusName45,span44,supports44,restore44,mineral43,gems43,base42,supply41,radius41,viewParts41,limit40,fuel40,machine40,setup40,nearby40,pause40,fitItems,fittingKey,gearAt,lookup39,fittings,capacity39,range39,zoom39,load39,masonry,specials,classes,perkCount,fieldItems,projectiles,throwable,floorTrap,restoreWear,doorInfo,streamAround,relief,guns,stats,newArms,firearm,rounds,river,sea,wet,regionAt,zone,districts,nearbyPlaces,venues,sight,detour,seek,mind,soundAt,defense,armorNames,damageArmor,armorKeys,outfit,reduction,cleanLoot,lootFocus,doorAt,viewpoint,stance,repairCost,transports,spec,rideBy,rider,ridePoint,focusRide,vehicleNear,canLoad,planRide,park,restoreFleet,cleanRide,machines,stationTitle,findStation,ground,LIMIT,chunkID,reader,land,validKey,equipment,firstTier,grade,gearName,ready,owned,lifeMax,weaponDamage,gearState,repairBill,restoreGear,reach,aim,meleeWeapons,blockPower,affinity,W,YMIN,YMAX,vk,xyz,voxel,types,state,edit,patch,restoreBlocks,trace,solidHit,previewVoxel,builds,solids,strength,under,reconcile,cleanCells,restoreChests,validBox,cargo,upgrade,eye,level,checkQueue,materials,afford,fresh,join,tick,walk,action,clock,layout,walls,sites,recipes,plan,target,dist,clamp,spawn,block}
 })()
 
 const $=id=>document.getElementById(id),T=THREE
@@ -9554,7 +9632,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley85-'+c.toLowerCase()
+const inviteID=c=>'ashvalley86-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -12352,7 +12430,7 @@ function drawWide85(a,w,p){
   for(const o of lots.values()){
    const x=(o.x-x0)/2,z=(o.z-z0)/2
    ctx.fillStyle='#192b31';ctx.fillRect(x-4,z-4,9,9)
-   ctx.fillStyle='#aeab99';ctx.fillRect(x-3,z-3,6.5,6)
+   ctx.fillStyle=o.cabin86?'#e0ab72':'#aeab99';ctx.fillRect(x-3,z-3,6.5,6)
   }
   overview85={w,x:x0,z:z0,tile,lots}
  }
@@ -12365,15 +12443,17 @@ function drawWide85(a,w,p){
  a.textAlign='center';a.font='bold 19px sans-serif'
  for(let i=Math.round(mapX/270)-2;i<=Math.round(mapX/270)+2;i++)
  for(let j=Math.round(mapZ/270)-2;j<=Math.round(mapZ/270)+2;j++){
-  const [x,z]=AV.centre85(i,j)
-  label(x-x0+36,z-z0-7,i||j?'集落':'中心市街','#ffe4a0')
+  const group=[...overview85.lots.values()].filter(o=>!o.cabin86&&Math.round(o.x/270)===i&&Math.round(o.z/270)===j)
+  if(!group.length)continue
+  const x=group.reduce((n,o)=>n+o.x,0)/group.length,z=Math.min(...group.map(o=>o.z))
+  label(x-x0+36,z-z0+16,i||j?group.length<5?'村':group.length<9?'集落':group.length<18?'地方都市':'大都市':'中心市街','#ffe4a0')
  }
  a.font='bold 16px sans-serif'
  for(let [i,j] of [[2,1],[4,1],[1,2],[3,2],[5,2],[2,3],[4,3],[1,4],[3,4],[5,4],[2,5],[4,5]]){
   const x=x0+i*140,z=z0+j*140,name=AV.regionAt(x,z)
   if(!name.includes('市街')&&!name.includes('橋')&&Math.abs(x-p.x)+Math.abs(z-p.z)>76)label(36+i*140,36+j*140,name,'#e4eee6')
  }
- if(venueFilter>=0)for(let o of [...overview85.lots.values(),...AV.sites56])if(o.type===venueFilter)label(o.x-x0+36,o.z-z0+36,AV.venues[o.type],'#ffbc65')
+ if(venueFilter>=0)for(let o of [...overview85.lots.values(),...AV.sites56])if(o.type===venueFilter)label(o.x-x0+36,o.z-z0+36,(o.cabin86?'森の一軒家':AV.venues[o.type]),'#ffbc65')
  for(let o of w.parts)if(o.bag56||o.id==='hub'||o.owner56===p.id)label(o.x-x0+36,o.z-z0+36,'◆',o.bag56?'#ff9569':'#fff')
  label(AV.trader47.x-x0+36,AV.trader47.z-z0+36,'$','#76ffb9')
  const pin=pins.get(w)
@@ -12503,7 +12583,7 @@ const px=x=>456+(x-mapX)*4,pz=z=>456+(z-mapZ)*4
 a.save();a.textAlign='center';a.textBaseline='middle';a.font='bold 18px "Yu Gothic UI",sans-serif'
 for(let site of AV.nearbyPlaces(mapX,mapZ,AV.state(world).keep84).concat(AV.sites56)){
  if(venueFilter!==-1&&venueFilter!==site.type)continue
- let x=px(site.x),y=pz(site.z)-19,label=AV.venues[site.type],width=a.measureText(label).width+12
+ let x=px(site.x),y=pz(site.z)-19,label=site.cabin86?'森の一軒家':AV.venues[site.type],width=a.measureText(label).width+12
  if(x-width/2<36||x+width/2>876||y<49||y>862)continue
  a.fillStyle='#09191ee8';a.fillRect(x-width/2,y-12,width,24)
  a.fillStyle=['#ffaca4','#ffca76','#c0ea8f','#b5cfff','#ffe2a5','#89e4da','#ff9258','#ff9258','#efac7b','#edceae'][site.type]
@@ -12740,7 +12820,7 @@ $('base').innerHTML=(hub?'◇ コア Lv.'+hub.level46+'　'+Math.round(AV.dist(h
 let indoors=floor72(p)
 if(indoors){
  const {a,l}=indoors
- $('base').innerHTML+='<br><span style="color:#ffcf73">'+AV.venues[a.t]+'　'+(l+1)+'F / '+a.floors+'F</span>　<small>'+(l+1===a.floors?'最上階':'黄 ▲ 上り')+(l?'　青 ▼ 下り':'')+'</small>'
+ $('base').innerHTML+='<br><span style="color:#ffcf73">'+(a.cabin86?'森の一軒家':AV.venues[a.t])+'　'+(l+1)+'F / '+a.floors+'F</span>　<small>'+(l+1===a.floors?'最上階':'黄 ▲ 上り')+(l?'　青 ▼ 下り':'')+'</small>'
 }
 let prize=w.parts.filter(o=>o.bonus&&!o.rare56).sort((a,b)=>AV.dist(p,a)-AV.dist(p,b))[0]
 if(prize)$('base').innerHTML+='<br><b style="color:#ffcd63">◆ '+prize.label+'　'+Math.round(AV.dist(p,prize))+' m</b>'
