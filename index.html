@@ -629,7 +629,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.81 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.82 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -869,8 +869,9 @@ function explore56(w,p){
    for(let [dx,dz,kind] of spots){
     let x=a.x+dx+.5,z=a.z+a.f*dz+.5,y=a.cave?-Math.min(dz,4):0,hp=[7,6,16][kind]
     if(block(w,x,z,.32,y))continue
+    const sleep82=n===2&&dx===2||n===3&&dx===3
     const role73=n!==2&&dx!==4?(a.cave?8:7):0
-    w.mobs.push({x,y,z,role73,kind,i:++w.seq,raid:false,vy:0,hp,max:hp,cd:.25,slow:0,angle:0,alert:w.t+22})
+    w.mobs.push({x,y,z,sleep82,hide72:sleep82,role73,kind,i:++w.seq,raid:false,vy:0,hp,max:hp,cd:.25,slow:0,angle:0,alert:w.t+22})
    }
    tell(p,n===1?'物音がする…':n===2?'待ち伏せだ！':'最奥の守衛が動き出した！')
   }
@@ -1896,9 +1897,9 @@ if(spot.l!==l&&!(entered&&spot.l===l+1))continue
    const day=clock(w).day,roll=hash(u,y+722,v)%100
    const high=[3,4,5].includes(plan.t),far=Math.max(Math.abs(a),Math.abs(b))>=90
    const post=plan.t+1,role73=(!j||spot.boss||roll<57)?post:0
-   const kind=role73?roles73[role73][1]:spot.boss?(day>=4||high||far||roll<23?2:1):spot.flank?(roll<32?7:0):roll<17?1:roll<23&&l?3:0
+   const kind=role73?roles73[role73][1]:spot.boss?(day>=4||high||far||roll<23?2:1):spot.flank?(!spot.extra80&&roll<32?7:0):roll<17?1:roll<23&&l?3:0
    const hp=2+(spot.boss?2:0)+(role73?roles73[role73][2]:[6,5,13,5,0,0,0,5][kind])+Math.min(4,Math.floor(day/4))+(far?1:0)+(spot.boss?(kind===2?2:4)+Math.min(6,(count-1)*2):0)
-   w.mobs.push({i:++w.seq,x:gx,y,z:gz,hp,max:hp,kind,vy:0,cd:.44,slow:0,raid:false,angle:Math.atan2(p.x-gx,p.z-gz),role73,post72:tag,lot72:lot,hide72:true,flank72:spot.flank,elite72:spot.boss})
+   w.mobs.push({i:++w.seq,x:gx,y,z:gz,hp,max:hp,kind,vy:0,cd:.44,slow:0,raid:false,angle:Math.atan2(p.x-gx,p.z-gz),role73,post72:tag,lot72:lot,hide72:true,sleep82:!!(spot.extra80&&spot.flank&&kind!==7),flank72:spot.flank,elite72:spot.boss})
    flags[tag]=w.t+2160
   }
  }
@@ -1911,15 +1912,17 @@ function alert72(w,g,ps,b){
  for(let p of ps){
   if(p.hp<=0||p.grace>w.t||Math.abs(g.y-p.y)>2.9)continue
   const r=dist(g,p),loud=p.echo?.end>w.t&&Math.min(13,p.echo.r*.74)>r||p.running&&r<8.5
+  if(g.sleep82&&g.hp===g.max){if(r<best&&hears82(w,g,p)){q=p;best=r}continue}
   if(r<best&&(g.hp<g.max||g.alarm72||loud||r<1.75||r<(p.prone?2.2:p.crouch?3.1:g.role73===10?5.4:g.flank72?6:9)&&sight(w,g,p,true))){
    best=r;q=p
   }
  }
  if(!q)return false
- if(g.lot72&&!g.alarm72&&(!q.crouch&&!q.prone||q.echo?.end>w.t&&q.echo.r>=10)){
-  const ally=w.mobs.find(a=>a!==g&&a.hide72&&a.lot72===g.lot72&&Math.abs(a.y-g.y)<1.6&&dist(a,g)<6)
+ if(!g.sleep82&&g.lot72&&!g.alarm72&&(!q.crouch&&!q.prone||q.echo?.end>w.t&&q.echo.r>=10)){
+  const ally=w.mobs.find(a=>a!==g&&a.hide72&&!a.sleep82&&a.lot72===g.lot72&&Math.abs(a.y-g.y)<1.6&&dist(a,g)<6)
   if(ally)ally.alarm72=true
  }
+ if(g.sleep82){g.sleep82=false;g.cd=Math.max(.74,g.cd)}
  g.hide72=false;g.alert=w.t+15;g.cd=Math.max(g.cd,.44);remember(b,q,g.alert)
  impact(w,g,4,0,0)
  return true
@@ -2015,7 +2018,7 @@ function inside70(w,p){
    let x=a+u+.5,z=b+j+.5,y=l*4
    if(block(w,x,z,.34,y)||!voxel(w,a+u,y-1,b+j)||Object.values(w.players).some(q=>q.online&&Math.abs(q.y-y)<2&&Math.hypot(q.x-x,q.z-z)<3)||w.mobs.some(g=>Math.abs(g.y-y)<2&&Math.hypot(g.x-x,g.z-z)<1.5))continue
    const kind=l&&n===0?1:0,hp=(kind?7:8)+Math.min(5,Math.floor(clock(w).day/3))
-   w.mobs.push({i:++w.seq,x,y,z,kind,hp,max:hp,vy:0,cd:.6,slow:0,angle:Math.atan2(p.x-x,p.z-z),alert:w.t+15,raid:false})
+   w.mobs.push({i:++w.seq,x,y,z,sleep82:n===1,hide72:n===1,kind,hp,max:hp,vy:0,cd:.6,slow:0,angle:Math.atan2(p.x-x,p.z-z),alert:w.t+15,raid:false})
    n++
   }
   flags[key]=w.t+2880
@@ -2428,6 +2431,7 @@ function dig(w,p,a,k){if(a.y===-1&&touches(trader47,a.x+.5,a.z+.5,.49))return te
 let i=a.i
 if(a.t===20||(a.t<23||a.t>=250)&&!inside(a.x,a.y,a.z))return tell(p,'岩盤・外周は掘れません')
 if(a.t===23&&Math.hypot(p.x-a.x-.5,p.z-a.z-.5,p.y)>2.85)return tell(p,'補給箱まで 2.8 m 以内に近づいてください')
+gunshot81(w,p,workRadius82(a.t,k),true)
 let power=blockPower(k,a,p);wear(p,k)
 p.chips=p.cut===i&&w.t<p.cutUntil?p.chips+power:power;p.cut=i;p.cutUntil=w.t+2.3
 if(a.t===26||a.t===27){
@@ -4870,8 +4874,9 @@ if(l&&!p.vy){
  const h=p.prone?.77:p.crouch?1.24:1.86
  climb70(w,p,p.x+vx,p.z+vz,voxelBlock(w,p.x+vx,p.y,p.z+vz,.34,h),.34,h)
 }
+const oldX82=p.x,oldZ82=p.z
 move(w,p,vx,vz)
-p.moving=!!l;p.running=!!run
+p.moving=!!l;p.running=!!run;feet82(w,p,oldX82,oldZ82)
 }
 
 function join(w,id,name){
@@ -4907,15 +4912,35 @@ function mind(g){
  if(!b){b={scan:0,nextRoute:0,route:[],wander:0,shout:0};minds.set(g,b)}
  return b
 }
-function gunshot81(w,p,r){
- soundAt(w,p,r,2.8)
+function workRadius82(t,k){
+ if([12,19,22].includes(t))return k==='wrench'?38:32
+ if(t===7||t===21)return 4
+ if(t===9)return 26
+ const type=affinity(t)
+ if(type==='shovel')return 10
+ if(type==='axe')return 22
+ if(type==='pick')return 31
+ return 15
+}
+const footsteps82=new WeakMap()
+function feet82(w,p,x,z){
+ if(p.vy||p.vehicle||Math.hypot(p.x-x,p.z-z)<.0001)return
+ const r=p.prone?.85:p.crouch?1.65:p.running?6:3.6
+ footsteps82.set(p,{x:p.x,y:p.y,z:p.z,r,end:w.t+.14})
+}
+function hears82(w,g,p){
+ const step=footsteps82.get(p)
+ return step&&step.end>=w.t&&Math.abs(g.y-step.y)<1.15&&dist(g,step)<=step.r
+}
+function gunshot81(w,p,r,work=false){
+ soundAt(w,p,r,work?1.6:2.8)
  const x=Math.floor(p.x),z=Math.floor(p.z),level=Math.floor((p.y+.1)/4)
- const lot=nearbyPlaces(x,z).find(a=>Math.abs(a.x-x)<=10&&Math.abs(a.z-z)<=10&&plan72(a.x,a.z).has(x,z,level))
+ const lot=level>=0&&level<3&&nearbyPlaces(x,z).find(a=>Math.abs(a.x-x)<=10&&Math.abs(a.z-z)<=10&&plan72(a.x,a.z).has(x,z,level))
  const plan=lot&&plan72(lot.x,lot.z)
  for(const g of w.mobs){
   if(g.hp<=0||g.raid||wild50(g)||g.hide72||Math.hypot(dist(p,g),.6*(p.y-g.y))>r*(g.kind===7?1.25:1))continue
   const b=mind(g)
-  b.shot81={x:p.x,y:p.y,z:p.z,mark:true,gun81:true,plan,id81:p.id,until:w.t+85}
+  b.shot81={x:p.x,y:p.y,z:p.z,mark:true,gun81:true,plan,id81:p.id,until:w.t+(work?30:85)}
   b.scan=0
  }
 }
@@ -4994,7 +5019,7 @@ function seek(w,g,ps,night,b){
    if(g.kind===3&&b.shout<=w.t){
     b.shout=w.t+16;g.cd=Math.max(g.cd,.85);impact(w,g,4,0,0)
     for(let other of w.mobs)if(other!==g&&!other.raid&&dist(g,other)<21){
-     if(g.role73===6&&other.lot72===g.lot72&&other.hide72){other.hide72=false;other.alert=w.t+10;other.cd=.7}
+     if(g.role73===6&&other.lot72===g.lot72&&other.hide72&&!other.sleep82){other.hide72=false;other.alert=w.t+10;other.cd=.7}
      let a=mind(other);if(!a.target)remember(a,seen,w.t+6)
     }
     tell(seen,g.role73===6?'感染通信士の叫びで建物の敵が目覚めた！':'叫び屋が周囲の感染者を呼び寄せた！')
@@ -5277,7 +5302,8 @@ function hurtMob(w,g,hp,dx,dz,head=false,force=0){
  dx/=l;dz/=l
  hp=guard73(g,hp,dx,dz,head)
  if(g.hp>0&&g.hp<=hp&&wild50(g))harvest50(w,g)
- g.hp-=hp
+ if(g.sleep82&&hp>0){g.sleep82=g.hide72=false;g.cd=Math.max(.55,g.cd)}
+g.hp-=hp
  g.alert=w.t+6
  let heavy=g.kind===2
  if(g.hp>0){
@@ -5322,7 +5348,7 @@ function attack(w,p,k){
  let cost=stats[k]?.cost||(g?(k==='club'?11:10):5)
  if(melee&&p.st<cost)return tell(p,'スタミナ不足')
  p.shot++;p.melee=melee;p.cd=melee?(stats[k]?.ms?stats[k].ms*.00083:.385):stats[k].delay
- if(melee){p.st-=cost;soundAt(w,p,hit?19:9,1.25)}
+ if(melee){p.st-=cost;if(!hit)soundAt(w,p,9,1.25)}
  else{p[stats[k].mag]=--p.gear[k].ammo;gunshot81(w,p,(k==='gun'&&grade(p,k)===4?12:k==='hush55'?14:k==='smg'?34:46)*(p.gear[k].mods[0]===4?.3:p.gear[k].mods[0]===2?.45:1),2.8);wear(p,k)}
  if(shells55(k)){
   let targets=new Map()
@@ -7597,9 +7623,15 @@ function posture(o,now){
   shin.rotation.x=.27+.61*lift+1.05*knee-.24*fall
  }
  for(let {s,upper,lower} of arms){
-  let reach=heavy?.62:fast?.85:1.12
+  const sleep=o.dead?0:o.sleep82||0
+let reach=heavy?.62:fast?.85:1.12
   upper.rotation.set((-reach+.29*s+.47*wag*s+.09*breath-.89*claw-.59*blow)*(1-rest)+o.back*.03*rest,.18*s,s*(.18+.11*breath+.43*blow+.48*knee+(.44+.21*s*o.side)*fall))
   lower.rotation.set((-.36-.24*wag*s-.31*blow-.18*claw)*(1-rest),s*.18,s*(.08+.17*rest))
+  upper.rotation.x*=1-sleep;lower.rotation.x*=1-.78*sleep
+ }
+ if(!o.dead&&o.sleep82){
+  head.rotation.x+=.71*o.sleep82;head.rotation.z+=.29*o.sleep82
+  chest.rotation.x+=.12*o.sleep82;rig.position.y-=.055*o.sleep82
  }
 }
 function animateInfected(w,p,now,d){
@@ -7613,7 +7645,8 @@ function animateInfected(w,p,now,d){
   active.add(g.i)
   let o=infected.get(g.i)||makeInfected(g.i,g.kind,g.x,g.y||0,g.z,g.angle,g.role73)
   if(o.dead)continue
-  let m=o.root.position,shift=Math.hypot(m.x-g.x,m.z-g.z),f=Math.min(1,20*d)
+  o.sleep82=AV.clamp((o.sleep82??(g.sleep82?1:0))+(g.sleep82?1:-1)*d*2.3,0,1)
+let m=o.root.position,shift=Math.hypot(m.x-g.x,m.z-g.z),f=Math.min(1,20*d)
   m.x+=(g.x-m.x)*f;m.z+=(g.z-m.z)*f;m.y+=((g.y||0)-m.y)*f
   o.pace+=(Math.min(1,shift*13)-o.pace)*Math.min(1,d*10)
   if(!o.beast){
@@ -9137,7 +9170,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley81-'+c.toLowerCase()
+const inviteID=c=>'ashvalley82-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
@@ -9548,7 +9581,7 @@ function encodeFrame(s){
  v.setUint8(108,Math.ceil(mine.bleed));v.setUint8(109,Math.ceil(mine.infection))
 nearby.forEach((g,i)=>{
   let o=156+i*16
-  v.setUint8(o+15,(g.role73||0)|(g.pulse73>world.t?16:0)|(g.heal73>world.t?32:0))
+  v.setUint8(o+15,(g.role73||0)|(g.pulse73>world.t?16:0)|(g.heal73>world.t?32:0)|(g.sleep82?64:0))
   v.setUint32(o,g.i|(g.hide72?0x08000000:0)|((g.kind||0)<<28)|(g.raid?0x80000000:0))
   v.setInt32(o+4,Math.round(g.x*100));v.setInt32(o+11,Math.round(g.z*100));v.setInt16(o+8,Math.round(g.angle*9000));v.setUint8(o+10,Math.round(((g.y||0)+14)*5))
  })
@@ -9573,7 +9606,7 @@ function readFrame(s,b){
  world.mobs.length=n
  for(let i=0;i<n;i++){
   let o=156+i*16,r=v.getUint32(o)
-  world.mobs[i]={role73:v.getUint8(o+15)&15,pulse73:(v.getUint8(o+15)&16)?world.t+.12:0,heal73:(v.getUint8(o+15)&32)?world.t+.12:0,y:v.getUint8(o+10)/5-14,kind:r>>>28&7,hide72:!!(r&0x08000000),i:r&0x07ffffff,x:v.getInt32(o+4)/100,z:v.getInt32(o+11)/100,angle:v.getInt16(o+8)/9000,raid:r>>>31}
+  world.mobs[i]={sleep82:!!(v.getUint8(o+15)&64),role73:v.getUint8(o+15)&15,pulse73:(v.getUint8(o+15)&16)?world.t+.12:0,heal73:(v.getUint8(o+15)&32)?world.t+.12:0,y:v.getUint8(o+10)/5-14,kind:r>>>28&7,hide72:!!(r&0x08000000),i:r&0x07ffffff,x:v.getInt32(o+4)/100,z:v.getInt32(o+11)/100,angle:v.getInt16(o+8)/9000,raid:r>>>31}
  }
  AV.update74(world,true)
 }
