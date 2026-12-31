@@ -629,7 +629,7 @@ i.wearTrack.wide{position:relative;inset:auto;margin:6px 0;height:7px}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.79 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 0.80 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -1603,7 +1603,7 @@ function plan72(a,b){
  const floors=t===8||t===1?2:t===9||t===0?3:2+((h>>10)&1),roof=4*floors
  const wall=[11,18,250,18,8,253,0,0,8,14][t],trim=[251,17,17,253,17,16,0,0,11,11][t],side=rot?W:D
  const entry=rot?0:layout===0?-2:layout===4?1:0,sign=rot?0:entry*flip
- const cells=new Uint16Array(21*21*26),loot=[],guards=[],decor=[],stairs=[],doors=[],rooms=[]
+ const cells=new Uint16Array(21*21*26),loot=[],guards=[],extra80=[],decor=[],stairs=[],doors=[],rooms=[]
  const pos=(u,v)=>[a+(rot?v:u)*flip,b+f*(rot?u:v)]
  const inner=(x,z)=>rot?[(z-b)*f,(x-a)*flip]:[(x-a)*flip,(z-b)*f]
  const idx=(u,v,y)=>((u+10)*21+v+10)*26+y+3
@@ -1760,7 +1760,13 @@ function plan72(a,b){
    region=now;points.push([u,v])
    decor.push({at:cell(u,v),t,part:hash(a+u,l,b+v)%3})
   }
-  rooms.push({start:cell(...start),end:cell(...end),size:region.queue.length})
+  // Reserve additional ambushes after placing all furniture and containers.
+  const target80=last?4:3
+  for(let j=count;j<target80;j++){
+   const q=choose(j===count,2.5)||choose(false,1.5)||choose(false,1)
+   if(q)extra80.push({at:cell(...q),l,flank:j===count,extra80:true})
+  }
+rooms.push({start:cell(...start),end:cell(...end),size:region.queue.length})
  }
  if(t===0){
   const u=rot?W-1:-2,v=rot?0:D
@@ -1804,7 +1810,8 @@ function plan72(a,b){
  if(t===2||t===8){
   for(let n=-3;n<=3;n++)put(rot?W+1:entry+n,rot?n:D+1,3,n%2?8:11)
  }
- const result={key,t,a,b,f,layout,variant:flip,rot,sign,side,W,D,roof,floors,loot,guards,doors,rooms,decor,stairs,
+ guards.push(...extra80)
+const result={key,t,a,b,f,layout,variant:flip,rot,sign,side,W,D,roof,floors,loot,guards,doors,rooms,decor,stairs,
   has(x,z,l){return inside(...inner(x,z),l)},
   sample(x,z,y){let [u,v]=inner(x,z);return cells[idx(u,v,y)]}}
  if(lots72.size>=128)lots72.delete(lots72.keys().next().value)
@@ -1876,8 +1883,11 @@ function inside72(w,p){
   const entered=plan.has(x,z,l),flags=w.rooms56??={}
   if(!entered&&Math.hypot(x-a-plan.sign,z-b-plan.side*plan.f)>3.6)continue
   const count=Object.values(w.players).filter(q=>q.online&&q.hp>0&&dist(p,q)<24).length
-  for(let [j,spot] of plan.guards.entries()){
-   if(spot.l!==l&&!(entered&&spot.l===l+1))continue
+  const cleared80=new Set()
+  for(const [i,g] of plan.guards.entries())if(!g.extra80&&flags['watch:'+lot+':'+i]>w.t)cleared80.add(g.l)
+for(let [j,spot] of plan.guards.entries()){
+   if(spot.extra80&&cleared80.has(spot.l))continue
+if(spot.l!==l&&!(entered&&spot.l===l+1))continue
    const [u,v,y]=spot.at,tag='watch:'+lot+':'+j
    if(flags[tag]>w.t||w.mobs.length>=56)continue
    const gx=u+.5,gz=v+.5
@@ -1887,7 +1897,7 @@ function inside72(w,p){
    const high=[3,4,5].includes(plan.t),far=Math.max(Math.abs(a),Math.abs(b))>=90
    const post=plan.t+1,role73=(!j||spot.boss||roll<57)?post:0
    const kind=role73?roles73[role73][1]:spot.boss?(day>=4||high||far||roll<23?2:1):spot.flank?(roll<32?7:0):roll<17?1:roll<23&&l?3:0
-   const hp=(role73?roles73[role73][2]:[6,5,13,5,0,0,0,5][kind])+Math.min(4,Math.floor(day/4))+(far?1:0)+(spot.boss?(kind===2?2:4)+Math.min(6,(count-1)*2):0)
+   const hp=2+(spot.boss?2:0)+(role73?roles73[role73][2]:[6,5,13,5,0,0,0,5][kind])+Math.min(4,Math.floor(day/4))+(far?1:0)+(spot.boss?(kind===2?2:4)+Math.min(6,(count-1)*2):0)
    w.mobs.push({i:++w.seq,x:gx,y,z:gz,hp,max:hp,kind,vy:0,cd:.44,slow:0,raid:false,angle:Math.atan2(p.x-gx,p.z-gz),role73,post72:tag,lot72:lot,hide72:true,flank72:spot.flank,elite72:spot.boss})
    flags[tag]=w.t+2160
   }
@@ -1900,13 +1910,17 @@ function alert72(w,g,ps,b){
  let q=null,best=20
  for(let p of ps){
   if(p.hp<=0||p.grace>w.t||Math.abs(g.y-p.y)>2.9)continue
-  const r=dist(g,p),loud=p.echo?.end>w.t&&Math.min(13,p.echo.r*.74)>r||p.running&&r<6
-  if(r<best&&(g.hp<g.max||g.alarm72||loud||r<1.75||r<(p.prone?2.2:p.crouch?3.1:g.role73===10?3.8:g.flank72?4:7)&&sight(w,g,p,true))){
+  const r=dist(g,p),loud=p.echo?.end>w.t&&Math.min(13,p.echo.r*.74)>r||p.running&&r<8.5
+  if(r<best&&(g.hp<g.max||g.alarm72||loud||r<1.75||r<(p.prone?2.2:p.crouch?3.1:g.role73===10?5.4:g.flank72?6:9)&&sight(w,g,p,true))){
    best=r;q=p
   }
  }
  if(!q)return false
- g.hide72=false;g.alert=w.t+11;g.cd=Math.max(g.cd,.44);remember(b,q,g.alert)
+ if(g.lot72&&!g.alarm72&&(!q.crouch&&!q.prone||q.echo?.end>w.t&&q.echo.r>=10)){
+  const ally=w.mobs.find(a=>a!==g&&a.hide72&&a.lot72===g.lot72&&Math.abs(a.y-g.y)<1.6&&dist(a,g)<6)
+  if(ally)ally.alarm72=true
+ }
+ g.hide72=false;g.alert=w.t+15;g.cd=Math.max(g.cd,.44);remember(b,q,g.alert)
  impact(w,g,4,0,0)
  return true
 }
@@ -1996,11 +2010,11 @@ function inside70(w,p){
   if(flags[key]>w.t||w.parts.some(o=>o.hp>0&&!o.bonus&&['bed56','hub','bench','forge','smith68','chest'].includes(o.id)&&Math.abs(o.x-a-.5)<7.5&&Math.abs(o.z-b-.5)<6.5))return
   const v=cz>b?-1:1
   let n=0
-  for(const [u,j] of [[-3,v*3],[1,v*4],[-4,-v*2]]){
-   if(n>=(l===count-1?2:1))break
+  for(const [u,j] of [[-3,v*3],[1,v*4],[-4,-v*2],[2,-v*3],[-2,-v*4],[3,v*2]]){
+   if(n>=(l===count-1?4:3))break
    let x=a+u+.5,z=b+j+.5,y=l*4
    if(block(w,x,z,.34,y)||!voxel(w,a+u,y-1,b+j)||Object.values(w.players).some(q=>q.online&&Math.abs(q.y-y)<2&&Math.hypot(q.x-x,q.z-z)<3)||w.mobs.some(g=>Math.abs(g.y-y)<2&&Math.hypot(g.x-x,g.z-z)<1.5))continue
-   const kind=l&&n===0?1:0,hp=(kind?5:6)+Math.min(5,Math.floor(clock(w).day/3))
+   const kind=l&&n===0?1:0,hp=(kind?7:8)+Math.min(5,Math.floor(clock(w).day/3))
    w.mobs.push({i:++w.seq,x,y,z,kind,hp,max:hp,vy:0,cd:.6,slow:0,angle:Math.atan2(p.x-x,p.z-z),alert:w.t+15,raid:false})
    n++
   }
@@ -5087,7 +5101,7 @@ let day=raid?Math.max(1,w.wave):clock(w).day,roll=Math.random()
 let kind=raid&&day%7===0&&roll<.48?2:roll<(raid?.19:day===1?.018:day<4?.055:.09)?2:roll<(raid?.58:day===1?.21:.34)?1:0
 if(!raid&&kind===0&&roll>.887)kind=3
 if(kind===1&&Math.random()<(raid?.48:.35))kind=7
-let hp=[6,5,13,5,6,10,2,5][kind]+(raid?2:0)+Math.min(5,Math.floor(day/3))
+let hp=2+[6,5,13,5,6,10,2,5][kind]+(raid?2:0)+Math.min(5,Math.floor(day/3))
 w.mobs.push({i:++w.seq,x,z,raid,kind,hp,max:hp,y,vy:0,cd:0,slow:0,angle:0});return true
 }
 
@@ -5224,7 +5238,7 @@ function hurtMob(w,g,hp,dx,dz,head=false,force=0){
  if(g.hp>0){
   g.flinch=w.t+(head?.28:force>.2?.22:.125)*(heavy?.6:1)
   if(force){
-   g.slow=Math.max(g.slow||0,.36)
+   g.slow=Math.max(g.slow||0,head||wild50(g)?.36:.22)
    let shove=force*(heavy?.3:1)
    g.pushX=dx*shove;g.pushZ=dz*shove
   }
@@ -5522,6 +5536,7 @@ if(b.swing&&(!goal||b.swing.id!==goal.id||r>(heavy?1.48:1.26)||!sight(w,g,goal,t
 }
 if(!goal)continue
 let speed=(goal.idle?.64:goal.mark?1.35:g.kind===7?(night?5.46:4.24):fast?(night?4.52:3.56):heavy?(night?2.6:1.4):night?2.93:1.81)*d*(g.slow>0?.16:1)
+if(!goal.idle&&!goal.mark&&goal!==core)speed*=g.post72?1.22:1.14
 if(g.role73)speed*=duty73(w,g,b,goal,r)
 if(wet(g))speed*=.51
 let {dx,dz,h,wait}=steer(w,g,b,goal,speed)
@@ -5546,7 +5561,7 @@ if(b.swing.id!==goal.id||w.t<b.swing.at)continue
 b.swing=null
 goal.safeHit=w.t+.82
 let guarded=!!(outfit(goal)&2),risk=1-.2*perkCount(goal,6)
-goal.hp-=Math.round(damage*(1-reduction(goal)/100));goal.hurt++;g.cd=g.role73===5?1.92:g.role73===9?.84:heavy?1.46:fast?.92:1.12
+goal.hp-=Math.round(damage*(g.post72?1.25:1.18)*(1-reduction(goal)/100));goal.hurt++;g.cd=g.role73===5?1.92:g.role73===9?.84:heavy?1.46:fast?.92:1.12
 if(g.role73===5){goal.st=Math.max(0,goal.st-25);tell(goal,'作業員の強打　持久力 −25')}
 damageArmor(goal)
 if(Math.random()<risk*(guarded?.075:.18)*(g.role73===9?2:1)){goal.bleed=14;tell(goal,'出血！　包帯で止血')}
@@ -9077,7 +9092,7 @@ const population=()=>lan?(remote?.count||1):1+peers().length
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomID=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>alphabet[v&31]).join('')
 const shortCode=c=>c.slice(0,5)+'-'+c.slice(5)
-const inviteID=c=>'ashvalley79-'+c.toLowerCase()
+const inviteID=c=>'ashvalley80-'+c.toLowerCase()
 let wipePending=false,staleSave=false
 addEventListener('storage',e=>{if(e.key===storeKey&&e.newValue===null){staleSave=true;saveFailed=true}})
 const wipeAllowed=()=>roomTab==='vault'&&!playing&&!room&&!remote&&!lan&&!links.size&&!online&&!wipePending&&!staleSave
