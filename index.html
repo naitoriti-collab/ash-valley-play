@@ -1015,7 +1015,7 @@ body.playing112 canvas{cursor:none}
 <button id="start" class="primary"><span id="startText">探索を開始</span></button>
 <button id="hostBtn">部屋を作る</button><button id="guestBtn">部屋に参加</button><button id="settings">オプション</button><button id="guide">遊び方</button><button id="worldSwap" hidden></button><button id="vault">セーブ管理・リセット</button>
 </div><div id="displayError" role="status"></div><div id="homeStatus">準備中…</div></div>
-<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.15 &nbsp; / &nbsp; SURVIVAL</span></div>
+<div class="row foot"><span id="footKeys"></span><span class="tag">BUILD &nbsp; 1.16 &nbsp; / &nbsp; SURVIVAL</span></div>
 </main>
 <style>
 #pair{position:fixed;inset:0;z-index:6;background:#050c10b3;display:grid;place-items:center;padding:3vh 3vw;backdrop-filter:blur(5px)}
@@ -11031,10 +11031,45 @@ const pad94={active:false,last:[],time:0,move:{},run:false,btn:{},index:-1}
 const padNames94={jump:'A',crouch:'B',prone:'B 長押し',reload:'X',use:'Y',inventory:'↑',atlas:'View',run:'LS',fire:'RT',ads:'LT',melee:'RS',leanL:'←',leanR:'→',band:'↓'}
 const opts94={look:170,zoom:45,dead:16,cursor:85,invert:0}
 try{Object.assign(opts94,JSON.parse(localStorage.getItem('av-pad94')))}catch{}
+
+const layouts116={auto:'自動',xbox:'Xbox',ps5:'PS5',ps4:'PS4',switch:'Switch'}
+const glyphs116={
+ xbox:{},
+ ps4:{A:'×',B:'○',X:'□',Y:'△',LS:'L3',RS:'R3',LT:'L2',RT:'R2',LB:'L1',RB:'R1',View:'SHARE',Menu:'OPTIONS'},
+ switch:{A:'B',B:'A',X:'Y',Y:'X',LS:'左スティック押込',RS:'右スティック押込',LT:'ZL',RT:'ZR',LB:'L',RB:'R',View:'−',Menu:'＋'}
+}
+glyphs116.ps5={...glyphs116.ps4,View:'クリエイト',Menu:'オプション'}
+if(!Object.hasOwn(layouts116,opts94.layout))opts94.layout='auto'
+function detect116(id){
+ if(/dualsense|ps5|playstation *5|\b0(?:ce6|df2)\b/i.test(id))return 'ps5'
+ if(/dualshock|ps4|playstation|054c|sony/i.test(id)&&!/xbox|switch|nintendo|045e|057e/i.test(id))return 'ps4'
+ if(/switch|nintendo|joy.?con|057e/i.test(id))return 'switch'
+ return /xbox|xinput|045e/i.test(id)?'xbox':''
+}
+function layout116(){return opts94.layout==='auto'?pad94.detected||'xbox':opts94.layout}
+function buttons116(t){const m=glyphs116[layout116()];return t.replace(/\b(?:A|B|X|Y|LS|RS|LT|RT|LB|RB|View|Menu)\b/g,k=>m[k]||k)}
 function settings94(body){
  const section=document.createElement('section')
  section.style.cssText='background:#14282f;border:1px solid #38535b;border-radius:10px;padding:14px;margin-bottom:15px;font-size:14px;line-height:1.7'
- section.innerHTML='<b style="color:#83e5c2">ゲームパッド　／　標準配列</b><br>左スティック 移動・押し込みでダッシュ切替　右 視点・押し込みで近接<br>LT 照準　RT 攻撃・使用　LB / RB ベルト切替　X 装填・回転<br>A ジャンプ　B しゃがみ・長押しで伏せ　Y 操作・長押しで選択（右スティック）<br>↑ 所持品　↓ 包帯　← → リーン　View 地図　Menu 一時停止・再開<br>メニュー：左 移動　右 スクロール　A 決定・ドラッグ　X クイック移動　B 戻る　十字キー 項目移動　LB / RB タブ切替　Y 全回収（箱・荷台）'
+ const guide=document.createElement('div'),status=document.createElement('div'),row=document.createElement('div')
+ row.style.cssText='display:flex;gap:4px;align-items:center;flex-wrap:wrap'
+ row.textContent='ボタン表記　'
+ for(const [id,name] of Object.entries(layouts116)){
+  const button=document.createElement('button')
+  button.textContent=name;button.dataset.layout116=id;button.style.padding='6px 10px'
+  button.onclick=()=>{opts94.layout=id;saveKey('av-pad94',opts94);renderPad()}
+  row.append(button)
+ }
+ status.style.cssText='color:#ffd58d;margin:8px 0'
+ const renderPad=()=>{
+  for(const b of row.querySelectorAll('button')){
+   const on=b.dataset.layout116===opts94.layout
+   b.setAttribute('aria-pressed',on);b.style.color=on?'#102326':'white';b.style.background=on?'#91ead3':'#263c43'
+  }
+  status.textContent=(opts94.layout==='auto'?(pad94.detected?'自動判別':pad94.device?'機種不明':'未接続'):'手動')+'　／　'+layouts116[layout116()]+' 表記　（ボタン配置は変わりません）'
+  guide.innerHTML=buttons116('<b style="color:#83e5c2">操作方法</b><br>左スティック 移動　LS ダッシュ切替　右スティック 視点　RS 近接<br>LT 照準　RT 攻撃・使用　LB / RB ベルト切替　X 装填・回転<br>A ジャンプ　B しゃがみ・長押しで伏せ　Y 操作・長押しで選択（右スティック）<br>↑ 所持品　↓ 包帯　← → リーン　View 地図　Menu 一時停止・再開<br>メニュー：左 移動　右 スクロール　A 決定・ドラッグ　X クイック移動　B 戻る　十字キー 項目移動　LB / RB タブ切替　Y 全回収（箱・荷台）')
+ }
+ section.append(row,status,guide);section.id='padSettings116';section.refresh116=renderPad;renderPad()
  for(const [k,name,min,max,step] of [['look','視点速度 °/秒',60,360,10],['zoom','照準倍率 %',15,100,5],['dead','デッドゾーン %',5,35,1],['cursor','カーソル速度 %',30,150,5],['invert','上下反転',0,1,1]]){
   const row=document.createElement('div')
   row.style.cssText='display:flex;align-items:center;gap:8px;margin-top:6px'
@@ -11075,9 +11110,15 @@ function poll94(now){
  if(document.hidden||!document.hasFocus()||!navigator.getGamepads)return
  let pads
  try{pads=Array.from(navigator.getGamepads()).filter(g=>g?.mapping==='standard')}catch{return}
- const g=pads.find(g=>g.index===p.index)||pads.find(g=>g.buttons.some(b=>b.pressed))||pads[0]
- if(!g){lost94();return}
- if(p.index!==g.index){lost94();p.index=g.index;p.last=[]}
+ const current=pads.find(g=>g.index===p.index),g=current?.buttons.some(b=>b.pressed)?current:pads.find(g=>g.buttons.some(b=>b.pressed))||current||pads[0]
+ const device=g?g.index+':'+g.id:''
+ if(p.device!==device){
+  p.device=device;p.detected=g?detect116(g.id):''
+  $('padSettings116')?.refresh116()
+  if(screen==='craft')drawn='';if(screen==='atlas'&&p.active)$('done').textContent=buttons116('View')+'　閉じる'
+ }
+ if(!g){lost94();p.index=-1;p.last=[];return}
+ if(p.index!==g.index){if(p.active)clear94();p.index=g.index;p.last=[]}
  const b=g.buttons.map(v=>v.pressed||v.value>.35),old=p.last,hit=i=>b[i]&&!old[i],up=i=>!b[i]&&old[i]
  p.last=b
  const [x,y]=stick94(g,0),[u,v]=stick94(g,2)
@@ -11147,7 +11188,7 @@ function poll94(now){
 function step94(dir){
  const root=screen?$('modal'):roomTab?document.body:$('home')
  let best,score=Infinity
- for(const t of root.querySelectorAll('button:not(:disabled),input,select,[data-i]')){
+ for(const t of root.querySelectorAll('button:not(:disabled),input,select,summary,[data-i]')){
   const r=t.getBoundingClientRect()
   if(!r.width||!r.height)continue
   const x=r.x+r.width/2,y=r.y+r.height/2
@@ -11160,7 +11201,7 @@ function step94(dir){
 }
 
 
-function key(k){if(pad94.active&&padNames94[k])return padNames94[k];return keyname(cfg.bind[k])}
+function key(k){if(pad94.active&&padNames94[k])return buttons116(padNames94[k]);return keyname(cfg.bind[k])}
 const cap=k=>'<kbd>'+key(k)+'</kbd>'
 function saveCfg(){
 saveKey(configKey,saveB?{...cfg,belt:load(configKey,{})?.belt,altBelt:cfg.belt}:cfg)
@@ -12536,7 +12577,7 @@ $('tabs').hidden=$('reset').hidden=!['aim','bind','audio'].includes(type)
 $('heading').textContent=type==='craft'?'クラフト':type==='guide'?'生存ガイド':'オプション'
 $('subhead').textContent=type==='craft'?'FIELD WORKSHOP':type==='guide'?'FIELD GUIDE':'CONTROLS'
 $('tabAudio').className=type==='audio'?'selected':'';$('tabAim').className=type==='aim'?'selected':'';$('tabKeys').className=type==='bind'?'selected':''
-$('done').textContent=type==='craft'?key('inventory')+'　閉じる':'完了'
+$('done').textContent=type==='craft'?(pad94.active?buttons116('B'):key('inventory'))+'　閉じる':'完了'
 $('hint').textContent='変更は自動で保存されます'
 let body=$('content');body.onclick=body.oncontextmenu=body.onpointerdown=null;body.innerHTML='';body.scrollTop=0
 if(type==='trade47'){$('home').hidden=true;$('modal').className='market47';$('heading').textContent='トレーダー　｜　開拓者市場';$('subhead').textContent='ASH VALLEY   /   TRADING POST';$('hint').textContent='毎朝 06:00 に補充・一部入替　／　在庫は全員で共有';$('done').textContent='閉じる';pick47={buy:true,i:0,n:1};stamp47='';return shop47()}
@@ -12574,7 +12615,7 @@ $('invert').checked=cfg.invert;$('invert').onchange=()=>{cfg.invert=$('invert').
 }else if(type==='bind'){
 const padPanel=document.createElement('details')
 padPanel.open=!!pad94.active
-padPanel.innerHTML='<summary style="cursor:pointer;color:#91e9cd;padding:12px;background:#14282f;margin-bottom:10px">ゲームパッドの操作表・感度設定</summary>'
+padPanel.innerHTML='<summary style="cursor:pointer;color:#91e9cd;padding:12px;background:#14282f;margin-bottom:10px">ゲームパッドのボタン表記・操作表・感度</summary>'
 body.append(padPanel);settings94(padPanel);
 $('hint').textContent='ボタンを選んでキーかマウスボタンを入力。重複時は交換、Esc で取消。'
 let div=document.createElement('div');div.className='binds';body.append(div)
@@ -13461,7 +13502,7 @@ let active=c&&selected.z!=='wear'&&near&&(selected.z===z||AV.cargo.includes(c[0]
 let label=z==='trunk'?(currentTrunk()?.id==='chest'?currentTrunk().label:currentTrunk()?titleOf(currentTrunk().id)+' の荷台':'荷台'):AV.site49(boxIndex,world)?.label||'補給箱'
 return '<aside class="locker"><div class="inventoryLine"><h3>'+label+' <small>'+capacity(a)+'</small></h3><button data-sort="'+z+'" '+(!near?'disabled':'')+'>整理</button></div>'+gridHTML(z)+(z==='trunk'?servicePanel(currentTrunk()):'')+
 '<div class="lockerFoot">'+(busy?'中身を確認中…':!near?z==='trunk'?'車両を停めて近くで操作してください':z==='box'?'回収完了　この箱は空です':'収納に近づいてください':c?'<strong>'+(c.length>2?AV.gearName(c[0],c[2]):titleOf(c[0]))+'</strong>　× '+c[1]+(active?'':'　装備中のため移動不可'):'品物を選択してください')+'</div>'+
-'<div class="iActions"><button id="moveOne" '+(!active?'disabled':'')+'>1 個移す</button><button id="moveStack" '+(!active?'disabled':'')+'>'+(selected.z==='bag'?'預ける':'受け取る')+'</button><button class="primary" id="takeAll" '+(!near||!a.some(Boolean)?'disabled':'')+'>すべて回収'+(z==='box'||z==='trunk'?'　'+key('reload'):'')+'</button></div></aside>'
+'<div class="iActions"><button id="moveOne" '+(!active?'disabled':'')+'>1 個移す</button><button id="moveStack" '+(!active?'disabled':'')+'>'+(selected.z==='bag'?'預ける':'受け取る')+'</button><button class="primary" id="takeAll" '+(!near||!a.some(Boolean)?'disabled':'')+'>すべて回収'+(z==='box'||z==='trunk'?'　'+(pad94.active?buttons116('Y'):key('reload')):'')+'</button></div></aside>'
 }
 
 function damage95(){
@@ -13706,7 +13747,7 @@ function inventory(body){
 $('modal').className='workshop supply'
 $('heading').innerHTML='インベントリ <span id="packStatus"></span>'
 $('subhead').textContent='FIELD KIT'
-body.innerHTML='<div class="row packnav"><div><button data-tab="bag">所持品　'+key('inventory')+'</button><button data-tab="make">クラフト</button><button data-tab="library69">レシピ帳</button>'+(trunkID?'<button data-tab="trunk">'+(currentTrunk()?.id==='chest'?'チェスト':'荷台')+'</button>':'')+(boxIndex>=0?'<button data-tab="box">'+(AV.site49(boxIndex,world)?.label||'補給箱')+'</button>':'')+''+(local40('mill58')?'<button data-tab="mill59">分解機</button>':'')+''+(pen67()?'<button data-tab="pen67">飼育小屋</button>':'')+'<button data-tab="skills">技能</button></div><input id="recipeFind" type="search" hidden maxlength="36" placeholder="品名・素材・設備で検索" aria-label="全レシピから検索"><span id="rank"></span></div><div id="packMain"></div><div id="jobs"></div>'
+body.innerHTML='<div class="row packnav"><div><button data-tab="bag">所持品　'+(pad94.active?'':key('inventory'))+'</button><button data-tab="make">クラフト</button><button data-tab="library69">レシピ帳</button>'+(trunkID?'<button data-tab="trunk">'+(currentTrunk()?.id==='chest'?'チェスト':'荷台')+'</button>':'')+(boxIndex>=0?'<button data-tab="box">'+(AV.site49(boxIndex,world)?.label||'補給箱')+'</button>':'')+''+(local40('mill58')?'<button data-tab="mill59">分解機</button>':'')+''+(pen67()?'<button data-tab="pen67">飼育小屋</button>':'')+'<button data-tab="skills">技能</button></div><input id="recipeFind" type="search" hidden maxlength="36" placeholder="品名・素材・設備で検索" aria-label="全レシピから検索"><span id="rank"></span></div><div id="packMain"></div><div id="jobs"></div>'
 let find=$('recipeFind')
 find.oninput=()=>{reset96();onlyReady=false;recipeQuery=fold115(find.value);filter='全て';freshSearch115=true;batchSize=1;drawn='';try{updateCards()}finally{freshSearch115=false}document.querySelector('.recipeList')?.scrollTo(0,0)}
 find.onkeydown=e=>{if(e.code!=='Tab')e.stopPropagation();if(e.isComposing)return;if(e.code==='Escape'){e.preventDefault();find.value='';find.oninput();find.blur()}if(e.code==='Enter')find.blur()}
@@ -13716,7 +13757,8 @@ body.oncontextmenu=quickRight
 drawn='';updateCards()
 }
 function updateCards(){
- if(pad94.active&&screen==='craft')$('hint').textContent='A 決定・ドラッグ　 X クイック移動　 LB / RB タブ　 B 戻る'
+ if(screen==='craft')$('done').textContent=(pad94.active?buttons116('B'):key('inventory'))+'　閉じる'
+ if(pad94.active&&screen==='craft')$('hint').textContent=buttons116('A 決定・ドラッグ　 X クイック移動　 LB / RB タブ　 B 戻る')
 if(!$('packMain')||handDrag)return
 let p=me
 
@@ -13757,9 +13799,9 @@ if(document.querySelector('.output40'))document.querySelector('.output40').scrol
 updateJobs40()
 refreshProfile92(p)
 if($('condition'))$('condition').hidden=true
-let help=externalZone()?(pad94.active?'X 移動　Y 全回収　B 閉じる':'右クリック / Ctrl＋左クリックで移動　　'+key('reload')+' ですべて回収'):
-packTab==='bag'?(pad94.active?'A 選択・ドラッグ　LB / RB タブ切替　B 戻る':'クリックで詳細　／　下のベルトへドラッグで登録　／　枠外に落とすと地面に捨てます'):
-packTab==='make'?(pad94.active?'A 選択　 X クイック移動　 LB / RB タブ　 B 戻る':current40()?.id==='mill58'?'不要な品をドラッグか右クリックで投入　／　完成品を右クリックで回収':['forge','camp50'].includes(current40()?.id)?'左で燃料を投入 → 品名と回数を選んで予約 → 左で完成品を回収':'品名を選択 → 素材をクリックで入手先を確認 → 回数を決めて製作'):packTab==='library69'?'本の緑のチェックは習得済み、黄色の！は未読です。品名を選ぶと製作画面が開きます。':packTab==='pen67'?'右クリック・Ctrl＋左クリックで動物を入居／作物をまとめて投入':current40()?(current40().id==='smith68'?'ガンスミス　右クリック・Ctrl＋左クリックで完成品を回収':current40().id==='mill58'?'右クリック または Ctrl＋左クリック　／　リュックから投入・完成品を回収':current40().id==='camp50'?'燃料は木材4回・石炭8回・ガソリン12回　／　右クリック・Ctrl＋左クリックで回収':current40().id==='forge'?'右クリック・Ctrl＋左クリックで燃料の投入／取り出し・完成品の回収':'右クリック・Ctrl＋左クリックで回収　／　道具は素材から直接製作') :packTab==='tune'?'部位を選んで交換　／　銃にドラッグで装着　／　装着済みの部位を右クリックで取り外し':packTab==='make'&&AV.recipes[recipe]?.vehicle?'ベルトに登録 → '+key('fire')+' 設置　'+key('use')+' 乗降　'+key('reload')+' 荷台':packTab==='make'&&AV.machines.includes(AV.recipes[recipe]?.id)?'設備をベルトに登録 → 左クリックで設置 → '+key('use')+' で使用':packTab==='make'?'✓ は製作可能。マスを選ぶと材料を表示。所持品の装備を選ぶと修理・持ち替えができます。':packTab==='skills'?'技能の効果は習得直後から有効です。':externalZone()?'右クリック または Ctrl＋左クリック でクイック移動　／　枠外にドラッグで床に落とす（Ctrlで半分）':'右クリックで装備・登録　／　左の装備欄へドラッグで交換　／　枠外にドラッグで床に落とす（Ctrlで半分）'
+let help=externalZone()?(pad94.active?buttons116('X 移動　Y 全回収　B 閉じる'):'右クリック / Ctrl＋左クリックで移動　　'+key('reload')+' ですべて回収'):
+packTab==='bag'?(pad94.active?buttons116('A 選択・ドラッグ　LB / RB タブ切替　B 戻る'):'クリックで詳細　／　下のベルトへドラッグで登録　／　枠外に落とすと地面に捨てます'):
+packTab==='make'?(pad94.active?buttons116('A 選択　 X クイック移動　 LB / RB タブ　 B 戻る'):current40()?.id==='mill58'?'不要な品をドラッグか右クリックで投入　／　完成品を右クリックで回収':['forge','camp50'].includes(current40()?.id)?'左で燃料を投入 → 品名と回数を選んで予約 → 左で完成品を回収':'品名を選択 → 素材をクリックで入手先を確認 → 回数を決めて製作'):packTab==='library69'?'本の緑のチェックは習得済み、黄色の！は未読です。品名を選ぶと製作画面が開きます。':packTab==='pen67'?'右クリック・Ctrl＋左クリックで動物を入居／作物をまとめて投入':current40()?(current40().id==='smith68'?'ガンスミス　右クリック・Ctrl＋左クリックで完成品を回収':current40().id==='mill58'?'右クリック または Ctrl＋左クリック　／　リュックから投入・完成品を回収':current40().id==='camp50'?'燃料は木材4回・石炭8回・ガソリン12回　／　右クリック・Ctrl＋左クリックで回収':current40().id==='forge'?'右クリック・Ctrl＋左クリックで燃料の投入／取り出し・完成品の回収':'右クリック・Ctrl＋左クリックで回収　／　道具は素材から直接製作') :packTab==='tune'?'部位を選んで交換　／　銃にドラッグで装着　／　装着済みの部位を右クリックで取り外し':packTab==='make'&&AV.recipes[recipe]?.vehicle?'ベルトに登録 → '+key('fire')+' 設置　'+key('use')+' 乗降　'+key('reload')+' 荷台':packTab==='make'&&AV.machines.includes(AV.recipes[recipe]?.id)?'設備をベルトに登録 → 左クリックで設置 → '+key('use')+' で使用':packTab==='make'?'✓ は製作可能。マスを選ぶと材料を表示。所持品の装備を選ぶと修理・持ち替えができます。':packTab==='skills'?'技能の効果は習得直後から有効です。':externalZone()?'右クリック または Ctrl＋左クリック でクイック移動　／　枠外にドラッグで床に落とす（Ctrlで半分）':'右クリックで装備・登録　／　左の装備欄へドラッグで交換　／　枠外にドラッグで床に落とす（Ctrlで半分）'
 $('hint').textContent=me.hp<=0?'死亡':performance.now()<until&&!info.startsWith('マウス固定なし')?info:help
 }
 
